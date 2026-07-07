@@ -3,6 +3,7 @@ import { Building2 } from 'lucide-react';
 import MainLayout from './components/layout/MainLayout';
 import PurchaseRequest from './pages/PurchaseRequest';
 import RequisitionIssueSlip from './pages/RequisitionIssueSlip';
+import Dashboard from './pages/Dashboard';
 import { MENU_ITEMS } from './components/layout/Sidebar';
 
 export default function AccountingTracker() {
@@ -16,6 +17,8 @@ export default function AccountingTracker() {
   // Basic component router based on activePage state
   const renderActivePage = () => {
     switch (activePage) {
+      case 'dashboard':
+        return <Dashboard setActivePage={setActivePage} />;
       case 'purchase-request':
         return <PurchaseRequest />;
       case 'requisition-issue-slip':

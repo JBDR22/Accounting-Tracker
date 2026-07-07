@@ -31,7 +31,7 @@ interface SidebarProps {
 export default function Sidebar({ activePage, setActivePage, isSidebarOpen, closeSidebar, onLogout }: SidebarProps) {
   return (
     <aside 
-      className={`fixed inset-y-0 left-0 z-30 w-72 bg-[#0F2D52] text-white transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 flex flex-col shadow-xl ${
+      className={`fixed inset-y-0 left-0 z-30 w-72 bg-[#0F2D52] text-white transform transition-transform duration-300 ease-in-out flex flex-col shadow-xl ${
         isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
@@ -42,7 +42,7 @@ export default function Sidebar({ activePage, setActivePage, isSidebarOpen, clos
           </div>
           <span className="font-bold text-lg tracking-wide">SysAccnt</span>
         </div>
-        <button onClick={closeSidebar} className="lg:hidden text-gray-300 hover:text-white">
+        <button onClick={closeSidebar} className="text-gray-300 hover:text-white">
           <X className="w-6 h-6" />
         </button>
       </div>

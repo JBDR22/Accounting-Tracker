@@ -20,7 +20,7 @@ export default function MainLayout({ activePage, setActivePage, onLogout, childr
       
       {isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-[#0F2D52]/50 z-20 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-[#0F2D52]/50 z-20 transition-opacity"
           onClick={closeSidebar}
         ></div>
       )}

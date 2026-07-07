@@ -11,7 +11,7 @@ export default function TopNavbar({ activePage, toggleSidebar }: TopNavbarProps)
   return (
     <header className="h-20 bg-white border-b-2 border-[#0F2D52] shadow-sm flex items-center justify-between px-4 lg:px-8 z-10 shrink-0">
       <div className="flex items-center space-x-4">
-        <button onClick={toggleSidebar} className="lg:hidden text-[#0F2D52] hover:bg-gray-100 p-2 rounded-lg">
+        <button onClick={toggleSidebar} className="text-[#0F2D52] hover:bg-gray-100 p-2 rounded-lg">
           <Menu className="w-6 h-6" />
         </button>
         <h2 className="text-xl font-bold text-[#0F2D52] hidden sm:block">

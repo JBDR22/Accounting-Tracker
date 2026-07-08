@@ -3,6 +3,7 @@ import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, PCVData } from '../data/mockData';
 import { notify } from '../utils/notify';
+import PRSearchableSelect from '../components/common/PRSearchableSelect';
 
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
@@ -90,23 +91,12 @@ export default function PettyCashVoucher() {
 
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm shrink-0">
         <h3 className="text-lg font-bold text-[#0F2D52] mb-4 pb-2 border-b border-gray-100">Select Purchase Request</h3>
-        <div className="relative">
-          <select 
-            value={selectedPRId}
-            onChange={(e) => setSelectedPRId(e.target.value)}
-            className="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333] bg-white appearance-none"
-          >
-            <option value="">-- Select a Purchase Request --</option>
-            {purchaseRequests.map(pr => (
-              <option key={pr.id} value={pr.id}>
-                {pr.prNumber} - {pr.requestor}
-              </option>
-            ))}
-          </select>
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
-            <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-          </div>
-        </div>
+        <PRSearchableSelect 
+          purchaseRequests={purchaseRequests}
+          selectedId={selectedPRId}
+          onChange={setSelectedPRId}
+          placeholder="-- Select a Purchase Request --"
+        />
       </div>
 
       {selectedPR ? (

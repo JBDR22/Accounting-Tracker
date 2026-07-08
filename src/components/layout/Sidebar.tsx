@@ -13,6 +13,7 @@ import {
 
 export const MENU_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'transaction-monitoring', label: 'Transaction Monitoring', icon: FileSpreadsheet },
   { id: 'purchase-request', label: 'Purchase Request', icon: FileText },
   { id: 'requisition-issue-slip', label: 'Requisition and Issue Slip', icon: FileStack },
   { id: 'petty-cash-voucher', label: 'Petty Cash Voucher', icon: Receipt },

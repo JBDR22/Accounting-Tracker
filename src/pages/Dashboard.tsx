@@ -42,14 +42,14 @@ const MONTHLY_TREND_DATA = [
 const RECENT_ACTIVITY = [
   { id: 1, action: 'approved PR-2026-07-002', user: 'Eleanor Shellstrop', time: '2 hours ago', type: 'pr' },
   { id: 2, action: 'generated new RIS for HR Dept', user: 'Tahani Al-Jamil', time: '4 hours ago', type: 'ris' },
-  { id: 3, action: 'liquidated Petty Cash Voucher #014', user: 'Jason Mendoza', time: '1 day ago', type: 'pcv' },
+  { id: 3, action: 'liquidated Control Number 014', user: 'Jason Mendoza', time: '1 day ago', type: 'pcv' },
   { id: 4, action: 'submitted Inspection Report #005', user: 'Chidi Anagonye', time: '2 days ago', type: 'iar' },
 ];
 
 const PENDING_APPROVALS = [
   { id: 1, doc: 'PR-2026-07-010', type: 'Purchase Request', urgency: 'High', date: '2026-07-06' },
   { id: 2, doc: 'RIS-2026-07-004', type: 'Requisition Slip', urgency: 'Medium', date: '2026-07-05' },
-  { id: 3, doc: 'PCV-015', type: 'Petty Cash Voucher', urgency: 'Low', date: '2026-07-04' },
+  { id: 3, doc: 'CTRL-015', type: 'Petty Cash Voucher', urgency: 'Low', date: '2026-07-04' },
 ];
 
 interface DashboardProps {

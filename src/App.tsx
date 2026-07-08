@@ -4,6 +4,10 @@ import MainLayout from './components/layout/MainLayout';
 import PurchaseRequest from './pages/PurchaseRequest';
 import RequisitionIssueSlip from './pages/RequisitionIssueSlip';
 import Dashboard from './pages/Dashboard';
+import TransactionMonitoring from './pages/TransactionMonitoring';
+import PettyCashVoucher from './pages/PettyCashVoucher';
+import InspectionAcceptanceReport from './pages/InspectionAcceptanceReport';
+import OfficialReceipt from './pages/OfficialReceipt';
 import { MENU_ITEMS } from './components/layout/Sidebar';
 
 export default function AccountingTracker() {
@@ -19,10 +23,18 @@ export default function AccountingTracker() {
     switch (activePage) {
       case 'dashboard':
         return <Dashboard setActivePage={setActivePage} />;
+      case 'transaction-monitoring':
+        return <TransactionMonitoring setActivePage={setActivePage} />;
       case 'purchase-request':
         return <PurchaseRequest />;
       case 'requisition-issue-slip':
         return <RequisitionIssueSlip />;
+      case 'petty-cash-voucher':
+        return <PettyCashVoucher />;
+      case 'inspection-acceptance':
+        return <InspectionAcceptanceReport />;
+      case 'official-receipt':
+        return <OfficialReceipt />;
       default:
         // Default placeholder for unbuilt pages
         return (

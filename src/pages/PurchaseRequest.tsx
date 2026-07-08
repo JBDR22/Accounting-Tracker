@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Search, Eye, Edit, Trash2, Printer } from 'lucide-react';
 import PRModal from '../components/purchase-request/PRModal';
-
-const DUMMY_PR_DATA = [
-  { id: 1, prNumber: 'PR-2026-07-001', date: '2026-07-01', division: 'Administrative', office: 'HR Dept', purpose: 'Q3 Office Supplies Replenishment' },
-  { id: 2, prNumber: 'PR-2026-07-002', date: '2026-07-03', division: 'Finance', office: 'Accounting', purpose: 'Procurement of New Laptops' },
-  { id: 3, prNumber: 'PR-2026-07-005', date: '2026-07-06', division: 'Operations', office: 'Logistics', purpose: 'Vehicle Maintenance Tools' },
-];
+import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
 
 export default function PurchaseRequest() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -68,7 +63,7 @@ export default function PurchaseRequest() {
             </tr>
           </thead>
           <tbody>
-            {DUMMY_PR_DATA.map((pr) => (
+            {MOCK_PURCHASE_REQUESTS.map((pr) => (
               <tr key={pr.id} className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
                 <td className="p-4 font-medium text-[#0F2D52]">{pr.prNumber}</td>
                 <td className="p-4 text-[#333333]">{pr.date}</td>

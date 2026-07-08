@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, ORData } from '../data/mockData';
+import { notify } from '../utils/notify';
 
 export default function OfficialReceipt() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
@@ -54,7 +55,7 @@ export default function OfficialReceipt() {
     if (!selectedPR || !orForm) return;
 
     if (!orForm.orNumber.trim()) {
-      alert('OR Number is required.');
+      notify.warning('OR Number is required.');
       return;
     }
 
@@ -64,7 +65,7 @@ export default function OfficialReceipt() {
     };
 
     updatePurchaseRequest(selectedPR.id, updatedPR);
-    alert('Official Receipt saved successfully!');
+    notify.success('Official Receipt saved successfully!');
   };
 
   return (

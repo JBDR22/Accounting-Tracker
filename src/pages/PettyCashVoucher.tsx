@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, PCVData } from '../data/mockData';
+import { notify } from '../utils/notify';
 
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
@@ -55,7 +56,7 @@ export default function PettyCashVoucher() {
     if (!selectedPR || !pcvForm) return;
 
     if (!pcvForm.controlNumber.trim()) {
-      alert('Control Number is required.');
+      notify.warning('Control Number is required.');
       return;
     }
 
@@ -66,7 +67,7 @@ export default function PettyCashVoucher() {
     };
 
     updatePurchaseRequest(selectedPR.id, updatedPR);
-    alert('PCV saved successfully!');
+    notify.success('PCV saved successfully!');
   };
 
   return (

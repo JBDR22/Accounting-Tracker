@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Building2 } from 'lucide-react';
+import { Toaster } from 'sonner';
 import MainLayout from './components/layout/MainLayout';
 import PurchaseRequest from './pages/PurchaseRequest';
 import RequisitionIssueSlip from './pages/RequisitionIssueSlip';
@@ -49,13 +50,16 @@ export default function AccountingTracker() {
   };
 
   return (
-    <MainLayout 
-      activePage={activePage} 
-      setActivePage={setActivePage} 
-      onLogout={() => setIsLoggedIn(false)}
-    >
-      {renderActivePage()}
-    </MainLayout>
+    <>
+      <Toaster position="top-center" duration={3000} richColors />
+      <MainLayout 
+        activePage={activePage} 
+        setActivePage={setActivePage} 
+        onLogout={() => setIsLoggedIn(false)}
+      >
+        {renderActivePage()}
+      </MainLayout>
+    </>
   );
 }
 

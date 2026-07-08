@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, RISData, RISItemData } from '../data/mockData';
+import { notify } from '../utils/notify';
 
 export default function RequisitionIssueSlip() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
@@ -72,7 +73,7 @@ export default function RequisitionIssueSlip() {
     if (!selectedPR || !risForm) return;
     
     if (!risForm.risNumber.trim()) {
-      alert('RIS Number is required.');
+      notify.warning('RIS Number is required.');
       return;
     }
 
@@ -82,7 +83,7 @@ export default function RequisitionIssueSlip() {
     };
 
     updatePurchaseRequest(selectedPR.id, updatedPR);
-    alert('RIS saved successfully!');
+    notify.success('RIS saved successfully!');
   };
 
   return (

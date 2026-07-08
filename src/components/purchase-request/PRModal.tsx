@@ -7,6 +7,7 @@ import type { PRItem } from './ItemsTable';
 import type { PurchaseRequest as PRType } from '../../data/mockData';
 import ApprovalSection from './ApprovalSection';
 import { savePurchaseRequest, updatePurchaseRequest } from '../../services/purchaseRequestService';
+import { notify } from '../../utils/notify';
 
 interface PRModalProps {
   onClose: () => void;
@@ -59,7 +60,7 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
 
   const handleSave = () => {
     if (!prNumber || !date || !selectedDivision || !selectedOffice || !supplier || !purpose) {
-      alert('Please fill in all required fields.');
+      notify.warning('Please fill in all required fields.');
       return;
     }
 
@@ -91,10 +92,10 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
 
     if (prToEdit) {
       updatePurchaseRequest(prToEdit.id, updatedPR as PRType);
-      alert('Purchase Request updated successfully!');
+      notify.success('Purchase Request updated successfully!');
     } else {
       savePurchaseRequest(updatedPR as PRType);
-      alert('Purchase Request saved successfully!');
+      notify.success('Purchase Request saved successfully!');
     }
 
     onClose();

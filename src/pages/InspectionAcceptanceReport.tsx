@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, IARData, IARItemData } from '../data/mockData';
+import { notify } from '../utils/notify';
 
 export default function InspectionAcceptanceReport() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
@@ -75,7 +76,7 @@ export default function InspectionAcceptanceReport() {
     if (!selectedPR || !iarForm) return;
 
     if (!iarForm.iarNumber.trim()) {
-      alert('IAR Number is required.');
+      notify.warning('IAR Number is required.');
       return;
     }
 
@@ -85,7 +86,7 @@ export default function InspectionAcceptanceReport() {
     };
 
     updatePurchaseRequest(selectedPR.id, updatedPR);
-    alert('IAR saved successfully!');
+    notify.success('IAR saved successfully!');
   };
 
   return (

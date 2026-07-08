@@ -1,10 +1,73 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
-import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
+import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import type { PurchaseRequest, PCVData } from '../data/mockData';
 
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
-  const selectedPR = MOCK_PURCHASE_REQUESTS.find(pr => pr.id === selectedPRId);
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+
+  useEffect(() => {
+    const loadPRs = () => {
+      setPurchaseRequests(getPurchaseRequests());
+    };
+    loadPRs();
+    window.addEventListener('pr_saved', loadPRs);
+    return () => window.removeEventListener('pr_saved', loadPRs);
+  }, []);
+
+  const selectedPR = purchaseRequests.find(pr => pr.id === selectedPRId);
+
+  const [pcvForm, setPcvForm] = useState<PCVData | null>(null);
+
+  useEffect(() => {
+    if (selectedPR) {
+      if (selectedPR.pcv) {
+        setPcvForm(selectedPR.pcv);
+      } else {
+        setPcvForm({
+          controlNumber: '',
+          payee: selectedPR.supplier || '',
+          particulars: selectedPR.purpose || '',
+          amount: selectedPR.amount || 0,
+          date: '',
+          explanation: '',
+          supportingDocuments: '',
+          paymentInformation: '',
+          responsibilityCenterCode: '',
+          preparedBy: '',
+          approvedBy: '',
+          receivedBy: ''
+        });
+      }
+    } else {
+      setPcvForm(null);
+    }
+  }, [selectedPRId, purchaseRequests]);
+
+  const handlePcvChange = (field: keyof PCVData, value: string) => {
+    if (pcvForm) {
+      setPcvForm({ ...pcvForm, [field]: value });
+    }
+  };
+
+  const handleSave = () => {
+    if (!selectedPR || !pcvForm) return;
+
+    if (!pcvForm.controlNumber.trim()) {
+      alert('Control Number is required.');
+      return;
+    }
+
+    const updatedPR = {
+      ...selectedPR,
+      pcv: pcvForm,
+      controlNumber: pcvForm.controlNumber
+    };
+
+    updatePurchaseRequest(selectedPR.id, updatedPR);
+    alert('PCV saved successfully!');
+  };
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -16,7 +79,7 @@ export default function PettyCashVoucher() {
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
-            <button className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
+            <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
               <span>Save PCV</span>
             </button>
@@ -33,9 +96,9 @@ export default function PettyCashVoucher() {
             className="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333] bg-white appearance-none"
           >
             <option value="">-- Select a Purchase Request --</option>
-            {MOCK_PURCHASE_REQUESTS.map(pr => (
+            {purchaseRequests.map(pr => (
               <option key={pr.id} value={pr.id}>
-                {pr.prNumber} - {pr.purpose} ({pr.requestor})
+                {pr.prNumber} - {pr.requestor}
               </option>
             ))}
           </select>
@@ -91,36 +154,36 @@ export default function PettyCashVoucher() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Control Number</label>
-                <input type="text" placeholder="Enter Control Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.controlNumber || ''} onChange={(e) => handlePcvChange('controlNumber', e.target.value)} placeholder="Enter Control Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Paid</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <input type="date" value={pcvForm?.date || ''} onChange={(e) => handlePcvChange('date', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Payment Information (e.g. Check No., Cash)</label>
-                <input type="text" placeholder="Enter Payment Info" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.paymentInformation || ''} onChange={(e) => handlePcvChange('paymentInformation', e.target.value)} placeholder="Enter Payment Info" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Responsibility Center Code</label>
-                <input type="text" placeholder="Enter Code" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.responsibilityCenterCode || ''} onChange={(e) => handlePcvChange('responsibilityCenterCode', e.target.value)} placeholder="Enter Code" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Prepared By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.preparedBy || ''} onChange={(e) => handlePcvChange('preparedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Approved By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.approvedBy || ''} onChange={(e) => handlePcvChange('approvedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
 
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Received By (Signature over Printed Name)</label>
-                <input type="text" placeholder="Name of Receiver" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={pcvForm?.receivedBy || ''} onChange={(e) => handlePcvChange('receivedBy', e.target.value)} placeholder="Name of Receiver" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
             </div>
           </div>

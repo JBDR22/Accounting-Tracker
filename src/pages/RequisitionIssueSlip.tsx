@@ -1,10 +1,89 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
-import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
+import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import type { PurchaseRequest, RISData, RISItemData } from '../data/mockData';
 
 export default function RequisitionIssueSlip() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
-  const selectedPR = MOCK_PURCHASE_REQUESTS.find(pr => pr.id === selectedPRId);
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+
+  useEffect(() => {
+    const loadPRs = () => {
+      setPurchaseRequests(getPurchaseRequests());
+    };
+    loadPRs();
+    window.addEventListener('pr_saved', loadPRs);
+    return () => window.removeEventListener('pr_saved', loadPRs);
+  }, []);
+
+  const selectedPR = purchaseRequests.find(pr => pr.id === selectedPRId);
+
+  const [risForm, setRisForm] = useState<RISData | null>(null);
+
+  useEffect(() => {
+    if (selectedPR) {
+      if (selectedPR.ris) {
+        setRisForm(selectedPR.ris);
+      } else {
+        const initialItems: Record<string, RISItemData> = {};
+        selectedPR.items.forEach(item => {
+          initialItems[item.id] = { stockAvailable: 'Yes', issueQty: item.quantity, remarks: '' };
+        });
+        setRisForm({
+          risNumber: '',
+          requestedBy: '',
+          requestedDate: '',
+          approvedBy: '',
+          approvedDate: '',
+          issuedBy: '',
+          issuedDate: '',
+          receivedBy: '',
+          receivedDate: '',
+          items: initialItems
+        });
+      }
+    } else {
+      setRisForm(null);
+    }
+  }, [selectedPRId, purchaseRequests]);
+
+  const handleRisChange = (field: keyof RISData, value: string) => {
+    if (risForm) {
+      setRisForm({ ...risForm, [field]: value });
+    }
+  };
+
+  const handleRisItemChange = (itemId: string, field: keyof RISItemData, value: string | number) => {
+    if (risForm) {
+      setRisForm({
+        ...risForm,
+        items: {
+          ...risForm.items,
+          [itemId]: {
+            ...risForm.items[itemId],
+            [field]: value
+          }
+        }
+      });
+    }
+  };
+
+  const handleSave = () => {
+    if (!selectedPR || !risForm) return;
+    
+    if (!risForm.risNumber.trim()) {
+      alert('RIS Number is required.');
+      return;
+    }
+
+    const updatedPR = {
+      ...selectedPR,
+      ris: risForm
+    };
+
+    updatePurchaseRequest(selectedPR.id, updatedPR);
+    alert('RIS saved successfully!');
+  };
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -16,7 +95,7 @@ export default function RequisitionIssueSlip() {
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
-            <button className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
+            <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
               <span>Save RIS</span>
             </button>
@@ -33,9 +112,9 @@ export default function RequisitionIssueSlip() {
             className="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333] bg-white appearance-none"
           >
             <option value="">-- Select a Purchase Request --</option>
-            {MOCK_PURCHASE_REQUESTS.map(pr => (
+            {purchaseRequests.map(pr => (
               <option key={pr.id} value={pr.id}>
-                {pr.prNumber} - {pr.purpose} ({pr.requestor})
+                {pr.prNumber} - {pr.requestor}
               </option>
             ))}
           </select>
@@ -90,44 +169,44 @@ export default function RequisitionIssueSlip() {
             
             <div className="mb-6">
               <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">RIS Number</label>
-              <input type="text" placeholder="Enter RIS Number" className="w-full md:w-1/3 px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+              <input type="text" value={risForm?.risNumber || ''} onChange={(e) => handleRisChange('risNumber', e.target.value)} placeholder="Enter RIS Number" className="w-full md:w-1/3 px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Requested By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={risForm?.requestedBy || ''} onChange={(e) => handleRisChange('requestedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Requested Date</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="date" value={risForm?.requestedDate || ''} onChange={(e) => handleRisChange('requestedDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Approved By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={risForm?.approvedBy || ''} onChange={(e) => handleRisChange('approvedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Approved Date</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="date" value={risForm?.approvedDate || ''} onChange={(e) => handleRisChange('approvedDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Issued By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={risForm?.issuedBy || ''} onChange={(e) => handleRisChange('issuedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Issued Date</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="date" value={risForm?.issuedDate || ''} onChange={(e) => handleRisChange('issuedDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Received By</label>
-                <input type="text" placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={risForm?.receivedBy || ''} onChange={(e) => handleRisChange('receivedBy', e.target.value)} placeholder="Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Received Date</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="date" value={risForm?.receivedDate || ''} onChange={(e) => handleRisChange('receivedDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
             </div>
 
@@ -153,16 +232,16 @@ export default function RequisitionIssueSlip() {
                       <td className="p-3 text-sm text-gray-700">{item.description}</td>
                       <td className="p-3 text-sm text-gray-700 text-center">{item.quantity}</td>
                       <td className="p-3 text-center bg-[#F4C542]/5">
-                        <select className="w-20 px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none bg-white">
+                        <select value={risForm?.items?.[item.id]?.stockAvailable || 'Yes'} onChange={(e) => handleRisItemChange(item.id, 'stockAvailable', e.target.value)} className="w-20 px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none bg-white">
                           <option value="Yes">Yes</option>
                           <option value="No">No</option>
                         </select>
                       </td>
                       <td className="p-3 text-center bg-[#F4C542]/5">
-                        <input type="number" className="w-20 px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none" defaultValue={item.quantity} />
+                        <input type="number" value={risForm?.items?.[item.id]?.issueQty ?? item.quantity} onChange={(e) => handleRisItemChange(item.id, 'issueQty', Number(e.target.value))} className="w-20 px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none" />
                       </td>
                       <td className="p-3 bg-[#F4C542]/5">
-                        <input type="text" className="w-full px-2 py-1 border border-gray-200 rounded focus:border-[#0F2D52] outline-none" placeholder="Remarks..." />
+                        <input type="text" value={risForm?.items?.[item.id]?.remarks || ''} onChange={(e) => handleRisItemChange(item.id, 'remarks', e.target.value)} className="w-full px-2 py-1 border border-gray-200 rounded focus:border-[#0F2D52] outline-none" placeholder="Remarks..." />
                       </td>
                     </tr>
                   ))}

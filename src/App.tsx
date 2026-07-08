@@ -87,7 +87,7 @@ function LoginScreen({ onLogin }: { onLogin: () => void }) {
           <div className="w-16 h-16 bg-[#0F2D52] rounded-xl flex items-center justify-center mb-4 shadow-md">
             <Building2 className="text-white w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-[#0F2D52] text-center">Accounting Tracker</h1>
+          <h1 className="text-2xl font-bold text-[#0F2D52] text-center">Procurement Monitoring System</h1>
           <p className="text-[#333333]/70 text-sm mt-2 text-center">Please sign in to continue.</p>
         </div>
 

@@ -41,7 +41,7 @@ export default function Sidebar({ activePage, setActivePage, isSidebarOpen, clos
           <div className="bg-white/10 p-2 rounded-lg">
             <Building2 className="w-6 h-6 text-[#F4C542]" />
           </div>
-          <span className="font-bold text-lg tracking-wide">SysAccnt</span>
+          <span className="font-bold text-lg tracking-wide">PMS</span>
         </div>
         <button onClick={closeSidebar} className="text-gray-300 hover:text-white">
           <X className="w-6 h-6" />

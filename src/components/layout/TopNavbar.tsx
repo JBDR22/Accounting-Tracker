@@ -15,7 +15,7 @@ export default function TopNavbar({ activePage, toggleSidebar }: TopNavbarProps)
           <Menu className="w-6 h-6" />
         </button>
         <h2 className="text-xl font-bold text-[#0F2D52] hidden sm:block">
-          {MENU_ITEMS.find(item => item.id === activePage)?.label || 'Accounting Tracker'}
+          {MENU_ITEMS.find(item => item.id === activePage)?.label || 'Procurement Monitoring System'}
         </h2>
       </div>
 

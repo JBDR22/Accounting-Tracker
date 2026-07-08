@@ -1,10 +1,27 @@
-import React, { useState } from 'react';
-import { Plus, Search, Eye, Edit, Trash2, Printer } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Search, Eye, Edit, Trash2, Printer, Database } from 'lucide-react';
 import PRModal from '../components/purchase-request/PRModal';
-import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
+import TransactionViewModal from '../components/common/TransactionViewModal';
+import PrintView from '../components/purchase-request/PrintView';
+import type { PurchaseRequest as PRType } from '../data/mockData';
+import { getPurchaseRequests } from '../services/purchaseRequestService';
 
 export default function PurchaseRequest() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingPR, setViewingPR] = useState<PRType | null>(null);
+  const [editingPR, setEditingPR] = useState<PRType | null>(null);
+  const [printingPR, setPrintingPR] = useState<PRType | null>(null);
+  const [purchaseRequests, setPurchaseRequests] = useState<PRType[]>([]);
+
+  useEffect(() => {
+    const loadPRs = () => {
+      setPurchaseRequests(getPurchaseRequests());
+    };
+
+    loadPRs();
+    window.addEventListener('pr_saved', loadPRs);
+    return () => window.removeEventListener('pr_saved', loadPRs);
+  }, []);
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -51,49 +68,62 @@ export default function PurchaseRequest() {
       </div>
 
       {/* Data Table */}
-      <div className="flex-1 overflow-auto border border-gray-100 rounded-xl shadow-sm min-h-[300px]">
-        <table className="w-full text-left border-collapse min-w-[900px]">
-          <thead className="bg-[#F5F7FA] sticky top-0 z-10 shadow-sm">
-            <tr>
-              <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">PR Number</th>
-              <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Date</th>
-              <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Division / Office</th>
-              <th className="p-4 font-semibold text-[#333333] border-b border-gray-200">Purpose</th>
-              <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 text-center whitespace-nowrap">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MOCK_PURCHASE_REQUESTS.map((pr) => (
-              <tr key={pr.id} className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
-                <td className="p-4 font-medium text-[#0F2D52]">{pr.prNumber}</td>
-                <td className="p-4 text-[#333333]">{pr.date}</td>
-                <td className="p-4 text-[#333333]">
-                  <div className="font-medium">{pr.division}</div>
-                  <div className="text-xs text-gray-500">{pr.office}</div>
-                </td>
-                <td className="p-4 text-[#333333]">{pr.purpose}</td>
-                <td className="p-4 flex justify-center gap-2">
-                  <button className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="View">
-                    <Eye className="w-4 h-4" />
-                  </button>
-                  <button className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Edit">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Print">
-                    <Printer className="w-4 h-4" />
-                  </button>
-                  <button className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </td>
+      <div className="flex-1 overflow-auto border border-gray-100 rounded-xl shadow-sm min-h-[300px] flex flex-col bg-white">
+        {purchaseRequests.length > 0 ? (
+          <table className="w-full text-left border-collapse min-w-[900px]">
+            <thead className="bg-[#F5F7FA] sticky top-0 z-10 shadow-sm">
+              <tr>
+                <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">PR Number</th>
+                <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Date</th>
+                <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Division / Office</th>
+                <th className="p-4 font-semibold text-[#333333] border-b border-gray-200">Purpose</th>
+                <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 text-center whitespace-nowrap">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {purchaseRequests.map((pr) => (
+                <tr key={pr.id} className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
+                  <td className="p-4 font-medium text-[#0F2D52]">{pr.prNumber}</td>
+                  <td className="p-4 text-[#333333]">{pr.date}</td>
+                  <td className="p-4 text-[#333333]">
+                    <div className="font-medium">{pr.division}</div>
+                    <div className="text-xs text-gray-500">{pr.office}</div>
+                  </td>
+                  <td className="p-4 text-[#333333]">{pr.purpose}</td>
+                  <td className="p-4 flex justify-center gap-2">
+                    <button onClick={() => setViewingPR(pr)} className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="View">
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setEditingPR(pr)} className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Edit">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setPrintingPR(pr)} className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Print">
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    <button className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 bg-gray-50/50">
+            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
+              <Database className="w-8 h-8 text-gray-300" />
+            </div>
+            <p className="text-lg font-medium text-gray-500">No Purchase Requests Found</p>
+            <p className="text-sm text-gray-400 mt-1">Create a new Purchase Request to see it here.</p>
+          </div>
+        )}
       </div>
 
-      {/* New PR Modal */}
+      {/* Modals */}
       {isModalOpen && <PRModal onClose={() => setIsModalOpen(false)} />}
+      {editingPR && <PRModal prToEdit={editingPR} onClose={() => setEditingPR(null)} />}
+      {viewingPR && <TransactionViewModal transaction={viewingPR} onClose={() => setViewingPR(null)} />}
+      {printingPR && <PrintView transaction={printingPR} onClose={() => setPrintingPR(null)} />}
     </div>
   );
 }

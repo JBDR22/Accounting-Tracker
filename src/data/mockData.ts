@@ -8,6 +8,76 @@ export interface PRItem {
   totalCost: number;
 }
 
+export interface RISItemData {
+  stockAvailable: string;
+  issueQty: number;
+  remarks: string;
+}
+
+export interface RISData {
+  risNumber: string;
+  requestedBy: string;
+  requestedDate: string;
+  approvedBy: string;
+  approvedDate: string;
+  issuedBy: string;
+  issuedDate: string;
+  receivedBy: string;
+  receivedDate: string;
+  items: Record<string, RISItemData>;
+}
+
+export interface PCVData {
+  controlNumber: string;
+  payee: string;
+  particulars: string;
+  amount: number;
+  date: string;
+  explanation: string;
+  supportingDocuments: string;
+  // Additional UI fields
+  paymentInformation?: string;
+  responsibilityCenterCode?: string;
+  preparedBy?: string;
+  approvedBy?: string;
+  receivedBy?: string;
+}
+
+export interface IARItemData {
+  condition: string;
+}
+
+export interface IARData {
+  iarNumber: string;
+  supplier: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  inspectionDate: string;
+  acceptanceDate: string;
+  inspectionOfficer: string;
+  acceptanceOfficer: string;
+  remarks: string;
+  dateReceived?: string;
+  inspectionDetails?: string;
+  acceptanceDetails?: string;
+  items: Record<string, IARItemData>;
+}
+
+export interface ORData {
+  orNumber: string;
+  supplier: string;
+  amount: number;
+  receiptDate: string;
+  paymentMethod: string;
+  remarks: string;
+  // UI Fields
+  fundCluster?: string;
+  dateReceived?: string;
+  draweeBank?: string;
+  checkNumber?: string;
+  collectingOfficer?: string;
+}
+
 export interface PurchaseRequest {
   id: string;
   prNumber: string;
@@ -21,6 +91,10 @@ export interface PurchaseRequest {
   amount: number;
   status: 'Draft' | 'Processing' | 'Waiting for OR' | 'Completed';
   items: PRItem[];
+  ris?: RISData;
+  pcv?: PCVData;
+  iar?: IARData;
+  officialReceipt?: ORData;
 }
 
 export const MOCK_PURCHASE_REQUESTS: PurchaseRequest[] = [

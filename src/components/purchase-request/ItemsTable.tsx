@@ -2,7 +2,7 @@ import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
 export interface PRItem {
-  id: number;
+  id: string | number;
   stockNo: string;
   unit: string;
   description: string;
@@ -13,8 +13,8 @@ export interface PRItem {
 interface ItemsTableProps {
   items: PRItem[];
   onAddItem: () => void;
-  onRemoveItem: (id: number) => void;
-  onUpdateItem: (id: number, field: string, value: string | number) => void;
+  onRemoveItem: (id: string | number) => void;
+  onUpdateItem: (id: string | number, field: string, value: string | number) => void;
 }
 
 export default function ItemsTable({ items, onAddItem, onRemoveItem, onUpdateItem }: ItemsTableProps) {

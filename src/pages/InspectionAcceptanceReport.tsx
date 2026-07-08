@@ -1,10 +1,92 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
-import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
+import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import type { PurchaseRequest, IARData, IARItemData } from '../data/mockData';
 
 export default function InspectionAcceptanceReport() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
-  const selectedPR = MOCK_PURCHASE_REQUESTS.find(pr => pr.id === selectedPRId);
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+
+  useEffect(() => {
+    const loadPRs = () => {
+      setPurchaseRequests(getPurchaseRequests());
+    };
+    loadPRs();
+    window.addEventListener('pr_saved', loadPRs);
+    return () => window.removeEventListener('pr_saved', loadPRs);
+  }, []);
+
+  const selectedPR = purchaseRequests.find(pr => pr.id === selectedPRId);
+
+  const [iarForm, setIarForm] = useState<IARData | null>(null);
+
+  useEffect(() => {
+    if (selectedPR) {
+      if (selectedPR.iar) {
+        setIarForm(selectedPR.iar);
+      } else {
+        const initialItems: Record<string, IARItemData> = {};
+        selectedPR.items.forEach(item => {
+          initialItems[item.id] = { condition: 'Good' };
+        });
+        setIarForm({
+          iarNumber: '',
+          supplier: selectedPR.supplier || '',
+          invoiceNumber: '',
+          invoiceDate: '',
+          inspectionDate: '',
+          acceptanceDate: '',
+          inspectionOfficer: '',
+          acceptanceOfficer: '',
+          remarks: '',
+          dateReceived: '',
+          inspectionDetails: '',
+          acceptanceDetails: '',
+          items: initialItems
+        });
+      }
+    } else {
+      setIarForm(null);
+    }
+  }, [selectedPRId, purchaseRequests]);
+
+  const handleIarChange = (field: keyof IARData, value: string) => {
+    if (iarForm) {
+      setIarForm({ ...iarForm, [field]: value });
+    }
+  };
+
+  const handleIarItemChange = (itemId: string, field: keyof IARItemData, value: string) => {
+    if (iarForm) {
+      setIarForm({
+        ...iarForm,
+        items: {
+          ...iarForm.items,
+          [itemId]: {
+            ...iarForm.items[itemId],
+            [field]: value
+          }
+        }
+      });
+    }
+  };
+
+  const handleSave = () => {
+    if (!selectedPR || !iarForm) return;
+
+    if (!iarForm.iarNumber.trim()) {
+      alert('IAR Number is required.');
+      return;
+    }
+
+    const updatedPR = {
+      ...selectedPR,
+      iar: iarForm
+    };
+
+    updatePurchaseRequest(selectedPR.id, updatedPR);
+    alert('IAR saved successfully!');
+  };
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -16,7 +98,7 @@ export default function InspectionAcceptanceReport() {
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
-            <button className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
+            <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
               <span>Save IAR</span>
             </button>
@@ -33,9 +115,9 @@ export default function InspectionAcceptanceReport() {
             className="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333] bg-white appearance-none"
           >
             <option value="">-- Select a Purchase Request --</option>
-            {MOCK_PURCHASE_REQUESTS.map(pr => (
+            {purchaseRequests.map(pr => (
               <option key={pr.id} value={pr.id}>
-                {pr.prNumber} - {pr.purpose} ({pr.supplier})
+                {pr.prNumber} - {pr.requestor}
               </option>
             ))}
           </select>
@@ -91,19 +173,19 @@ export default function InspectionAcceptanceReport() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">IAR Number</label>
-                <input type="text" placeholder="Enter IAR Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={iarForm?.iarNumber || ''} onChange={(e) => handleIarChange('iarNumber', e.target.value)} placeholder="Enter IAR Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Invoice Number</label>
-                <input type="text" placeholder="Enter Invoice Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={iarForm?.invoiceNumber || ''} onChange={(e) => handleIarChange('invoiceNumber', e.target.value)} placeholder="Enter Invoice Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Received</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <input type="date" value={iarForm?.dateReceived || ''} onChange={(e) => handleIarChange('dateReceived', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Inspected</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <input type="date" value={iarForm?.inspectionDate || ''} onChange={(e) => handleIarChange('inspectionDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
             </div>
 
@@ -113,11 +195,11 @@ export default function InspectionAcceptanceReport() {
                 <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">Inspection</h4>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspected By</label>
-                  <input type="text" placeholder="Inspector Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <input type="text" value={iarForm?.inspectionOfficer || ''} onChange={(e) => handleIarChange('inspectionOfficer', e.target.value)} placeholder="Inspector Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspection Details</label>
-                  <select className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
+                  <select value={iarForm?.inspectionDetails || ''} onChange={(e) => handleIarChange('inspectionDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
                     <option value="">-- Select Status --</option>
                     <option value="verified">Inspected, verified and found in order as to quantity and specifications</option>
                     <option value="incomplete">Inspected but incomplete quantity</option>
@@ -131,11 +213,11 @@ export default function InspectionAcceptanceReport() {
                 <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">Acceptance</h4>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Accepted By</label>
-                  <input type="text" placeholder="Property Officer Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <input type="text" value={iarForm?.acceptanceOfficer || ''} onChange={(e) => handleIarChange('acceptanceOfficer', e.target.value)} placeholder="Property Officer Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Acceptance Details</label>
-                  <select className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
+                  <select value={iarForm?.acceptanceDetails || ''} onChange={(e) => handleIarChange('acceptanceDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
                     <option value="">-- Select Status --</option>
                     <option value="complete">Complete Delivery</option>
                     <option value="partial">Partial Delivery</option>
@@ -164,7 +246,7 @@ export default function InspectionAcceptanceReport() {
                       <td className="p-3 text-sm text-gray-700">{item.description}</td>
                       <td className="p-3 text-sm text-gray-700 text-center">{item.quantity}</td>
                       <td className="p-3 text-center bg-[#F4C542]/5">
-                        <select className="w-full max-w-[150px] px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none bg-white mx-auto block">
+                        <select value={iarForm?.items?.[item.id]?.condition || 'Good'} onChange={(e) => handleIarItemChange(item.id, 'condition', e.target.value)} className="w-full max-w-[150px] px-2 py-1 border border-gray-200 rounded text-center focus:border-[#0F2D52] outline-none bg-white mx-auto block">
                           <option value="Good">Good Condition</option>
                           <option value="Damaged">Damaged</option>
                           <option value="Missing">Missing</option>

@@ -1,10 +1,71 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
-import { MOCK_PURCHASE_REQUESTS } from '../data/mockData';
+import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import type { PurchaseRequest, ORData } from '../data/mockData';
 
 export default function OfficialReceipt() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
-  const selectedPR = MOCK_PURCHASE_REQUESTS.find(pr => pr.id === selectedPRId);
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+
+  useEffect(() => {
+    const loadPRs = () => {
+      setPurchaseRequests(getPurchaseRequests());
+    };
+    loadPRs();
+    window.addEventListener('pr_saved', loadPRs);
+    return () => window.removeEventListener('pr_saved', loadPRs);
+  }, []);
+
+  const selectedPR = purchaseRequests.find(pr => pr.id === selectedPRId);
+
+  const [orForm, setOrForm] = useState<ORData | null>(null);
+
+  useEffect(() => {
+    if (selectedPR) {
+      if (selectedPR.officialReceipt) {
+        setOrForm(selectedPR.officialReceipt);
+      } else {
+        setOrForm({
+          orNumber: '',
+          supplier: selectedPR.supplier || '',
+          amount: selectedPR.amount || 0,
+          receiptDate: '',
+          paymentMethod: 'cash',
+          remarks: '',
+          fundCluster: '',
+          dateReceived: '',
+          draweeBank: '',
+          checkNumber: '',
+          collectingOfficer: ''
+        });
+      }
+    } else {
+      setOrForm(null);
+    }
+  }, [selectedPRId, purchaseRequests]);
+
+  const handleOrChange = (field: keyof ORData, value: string | number) => {
+    if (orForm) {
+      setOrForm({ ...orForm, [field]: value });
+    }
+  };
+
+  const handleSave = () => {
+    if (!selectedPR || !orForm) return;
+
+    if (!orForm.orNumber.trim()) {
+      alert('OR Number is required.');
+      return;
+    }
+
+    const updatedPR = {
+      ...selectedPR,
+      officialReceipt: orForm
+    };
+
+    updatePurchaseRequest(selectedPR.id, updatedPR);
+    alert('Official Receipt saved successfully!');
+  };
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -16,7 +77,7 @@ export default function OfficialReceipt() {
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
-            <button className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
+            <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
               <span>Save OR</span>
             </button>
@@ -33,9 +94,9 @@ export default function OfficialReceipt() {
             className="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333] bg-white appearance-none"
           >
             <option value="">-- Select a Purchase Request --</option>
-            {MOCK_PURCHASE_REQUESTS.map(pr => (
+            {purchaseRequests.map(pr => (
               <option key={pr.id} value={pr.id}>
-                {pr.prNumber} - {pr.purpose} ({pr.supplier})
+                {pr.prNumber} - {pr.requestor}
               </option>
             ))}
           </select>
@@ -91,15 +152,15 @@ export default function OfficialReceipt() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">OR Number</label>
-                <input type="text" placeholder="Enter OR Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+                <input type="text" value={orForm?.orNumber || ''} onChange={(e) => handleOrChange('orNumber', e.target.value)} placeholder="Enter OR Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">OR Date</label>
-                <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <input type="date" value={orForm?.receiptDate || ''} onChange={(e) => handleOrChange('receiptDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Fund Cluster</label>
-                <input type="text" placeholder="Enter Fund Cluster" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <input type="text" value={orForm?.fundCluster || ''} onChange={(e) => handleOrChange('fundCluster', e.target.value)} placeholder="Enter Fund Cluster" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
             </div>
 
@@ -110,7 +171,7 @@ export default function OfficialReceipt() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2">
                     <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Mode of Payment</label>
-                    <select className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
+                    <select value={orForm?.paymentMethod || 'cash'} onChange={(e) => handleOrChange('paymentMethod', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
                       <option value="cash">Cash</option>
                       <option value="check">Check</option>
                       <option value="money_order">Money Order</option>
@@ -118,11 +179,11 @@ export default function OfficialReceipt() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Amount Received</label>
-                    <input type="number" defaultValue={selectedPR.amount} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                    <input type="number" value={orForm?.amount ?? (selectedPR.amount || 0)} onChange={(e) => handleOrChange('amount', Number(e.target.value))} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Received</label>
-                    <input type="date" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]" />
+                    <input type="date" value={orForm?.dateReceived || ''} onChange={(e) => handleOrChange('dateReceived', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]" />
                   </div>
                 </div>
               </div>
@@ -132,18 +193,18 @@ export default function OfficialReceipt() {
                 <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">Check Details (If Applicable)</h4>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Drawee Bank</label>
-                  <input type="text" placeholder="Bank Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <input type="text" value={orForm?.draweeBank || ''} onChange={(e) => handleOrChange('draweeBank', e.target.value)} placeholder="Bank Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Check Number</label>
-                  <input type="text" placeholder="Enter Check No." className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <input type="text" value={orForm?.checkNumber || ''} onChange={(e) => handleOrChange('checkNumber', e.target.value)} placeholder="Enter Check No." className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
                 </div>
               </div>
             </div>
 
             <div className="mt-4">
               <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Collecting Officer</label>
-              <input type="text" placeholder="Name of Collecting Officer" className="w-full md:w-1/2 px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+              <input type="text" value={orForm?.collectingOfficer || ''} onChange={(e) => handleOrChange('collectingOfficer', e.target.value)} placeholder="Name of Collecting Officer" className="w-full md:w-1/2 px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
             </div>
 
           </div>

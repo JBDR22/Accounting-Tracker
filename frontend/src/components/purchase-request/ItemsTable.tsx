@@ -30,6 +30,7 @@ export default function ItemsTable({ items, onAddItem, onRemoveItem, onUpdateIte
               <th className="p-3 font-semibold text-[#333333] border-b border-gray-200">Item Description</th>
               <th className="p-3 font-semibold text-[#333333] border-b border-gray-200 w-24">Quantity</th>
               <th className="p-3 font-semibold text-[#333333] border-b border-gray-200 w-36">Unit Cost</th>
+              <th className="p-3 font-semibold text-[#333333] border-b border-gray-200 w-36">Total Cost</th>
               <th className="p-3 font-semibold text-[#333333] border-b border-gray-200 w-16 text-center">Action</th>
             </tr>
           </thead>
@@ -50,8 +51,14 @@ export default function ItemsTable({ items, onAddItem, onRemoveItem, onUpdateIte
                 </td>
                 <td className="p-2">
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">₱</span>
                     <input type="number" min="0" step="0.01" value={item.unitCost} onChange={(e) => onUpdateItem(item.id, 'unitCost', e.target.value)} className="w-full p-2.5 pl-7 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-sm transition-all" placeholder="0.00" />
+                  </div>
+                </td>
+                <td className="p-2">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">₱</span>
+                    <input type="text" readOnly value={(Number(item.quantity) * Number(item.unitCost || 0)).toFixed(2)} className="w-full p-2.5 pl-7 border border-gray-200 rounded-lg bg-gray-50 outline-none text-sm text-gray-600" />
                   </div>
                 </td>
                 <td className="p-2 text-center">

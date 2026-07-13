@@ -37,7 +37,13 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
   const [isOfficeModalOpen, setIsOfficeModalOpen] = useState(false);
 
   const [requestedBy, setRequestedBy] = useState(prToEdit?.requestor || '');
-  const [approvedBy, setApprovedBy] = useState('');
+  const [approvedBy, setApprovedBy] = useState(prToEdit?.approvedBy || '');
+  const [requestorDesignation, setRequestorDesignation] = useState(prToEdit?.requestorDesignation || '');
+  const [requestorDate, setRequestorDate] = useState(prToEdit?.requestorDate || '');
+  const [approvedByDesignation, setApprovedByDesignation] = useState(prToEdit?.approvedByDesignation || '');
+  const [approvedByDate, setApprovedByDate] = useState(prToEdit?.approvedByDate || '');
+  const [saiNumber, setSaiNumber] = useState(prToEdit?.saiNumber || '');
+  const [saiDate, setSaiDate] = useState(prToEdit?.saiDate || '');
 
   const handleAddItem = () => {
     setItems([...items, { id: Date.now(), stockNo: '', unit: '', description: '', quantity: 1, unitCost: '' }]);
@@ -79,6 +85,13 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
       purpose,
       amount: totalAmount,
       status: prToEdit?.status || ('Draft' as const),
+      saiNumber,
+      saiDate,
+      requestorDesignation,
+      requestorDate,
+      approvedBy,
+      approvedByDesignation,
+      approvedByDate,
       items: items.map(i => ({
         id: String(i.id).includes('item') ? String(i.id) : `item-${Date.now()}-${Math.random()}`,
         stockNo: i.stockNo,
@@ -170,8 +183,16 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
                 <label className="block text-sm font-medium text-[#333333] mb-1">Supplier <span className="text-red-500">*</span></label>
                 <input type="text" value={supplier} onChange={e => setSupplier(e.target.value)} placeholder="Enter Supplier" className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all" />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-[#333333] mb-1">SAI Number</label>
+                <input type="text" value={saiNumber} onChange={e => setSaiNumber(e.target.value)} placeholder="Enter SAI Number" className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#333333] mb-1">Date</label>
+                <input type="date" value={saiDate} onChange={e => setSaiDate(e.target.value)} className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all text-[#333333]" />
+              </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-[#333333] mb-1">Purpose <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-[#333333] mb-1">Item Description / Purpose <span className="text-red-500">*</span></label>
                 <textarea value={purpose} onChange={e => setPurpose(e.target.value)} rows={3} placeholder="Enter the purpose of this request..." className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all resize-none"></textarea>
               </div>
             </div>
@@ -187,8 +208,16 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
           <ApprovalSection 
             requestedBy={requestedBy}
             approvedBy={approvedBy}
+            requestorDesignation={requestorDesignation}
+            requestorDate={requestorDate}
+            approvedByDesignation={approvedByDesignation}
+            approvedByDate={approvedByDate}
             onRequestedByChange={setRequestedBy}
             onApprovedByChange={setApprovedBy}
+            onRequestorDesignationChange={setRequestorDesignation}
+            onRequestorDateChange={setRequestorDate}
+            onApprovedByDesignationChange={setApprovedByDesignation}
+            onApprovedByDateChange={setApprovedByDate}
           />
 
         </div>

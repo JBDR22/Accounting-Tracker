@@ -44,6 +44,13 @@ export default function InspectionAcceptanceReport() {
           dateReceived: '',
           inspectionDetails: '',
           acceptanceDetails: '',
+          poNumber: '',
+          poDate: '',
+          iarDate: '',
+          requisitioningOffice: selectedPR.office || '',
+          inspectedVerifiedOk: false,
+          acceptanceComplete: false,
+          acceptancePartial: false,
           items: initialItems
         });
       }
@@ -162,35 +169,55 @@ export default function InspectionAcceptanceReport() {
             <h3 className="text-lg font-bold text-[#0F2D52] mb-4 border-b border-gray-100 pb-2">IAR Specific Details</h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Supplier</label>
+                <input type="text" value={iarForm?.supplier || ''} onChange={(e) => handleIarChange('supplier', e.target.value)} placeholder="Supplier Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+              </div>
               <div>
-                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">IAR Number</label>
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">IAR No.</label>
                 <input type="text" value={iarForm?.iarNumber || ''} onChange={(e) => handleIarChange('iarNumber', e.target.value)} placeholder="Enter IAR Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Invoice Number</label>
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">PO No.</label>
+                <input type="text" value={iarForm?.poNumber || ''} onChange={(e) => handleIarChange('poNumber', e.target.value)} placeholder="PO Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date</label>
+                <input type="date" value={iarForm?.poDate || ''} onChange={(e) => handleIarChange('poDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Invoice No.</label>
                 <input type="text" value={iarForm?.invoiceNumber || ''} onChange={(e) => handleIarChange('invoiceNumber', e.target.value)} placeholder="Enter Invoice Number" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Received</label>
-                <input type="date" value={iarForm?.dateReceived || ''} onChange={(e) => handleIarChange('dateReceived', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date</label>
+                <input type="date" value={iarForm?.iarDate || ''} onChange={(e) => handleIarChange('iarDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Inspected</label>
-                <input type="date" value={iarForm?.inspectionDate || ''} onChange={(e) => handleIarChange('inspectionDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Requisitioning Office/Dept.</label>
+                <input type="text" value={iarForm?.requisitioningOffice || ''} onChange={(e) => handleIarChange('requisitioningOffice', e.target.value)} placeholder="Office/Dept" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
               {/* Inspection Section */}
               <div className="space-y-4 border border-gray-100 p-4 rounded-xl bg-[#F5F7FA]/30">
-                <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">Inspection</h4>
+                <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">INSPECTION</h4>
                 <div>
-                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspected By</label>
-                  <input type="text" value={iarForm?.inspectionOfficer || ''} onChange={(e) => handleIarChange('inspectionOfficer', e.target.value)} placeholder="Inspector Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Inspected</label>
+                  <input type="date" value={iarForm?.inspectionDate || ''} onChange={(e) => handleIarChange('inspectionDate', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                </div>
+                <div className="flex items-center space-x-2 py-2">
+                  <input type="checkbox" id="inspectedVerifiedOk" checked={iarForm?.inspectedVerifiedOk || false} onChange={(e) => handleIarChange('inspectedVerifiedOk', e.target.checked as any)} className="w-4 h-4 text-[#0F2D52] rounded focus:ring-[#0F2D52]" />
+                  <label htmlFor="inspectedVerifiedOk" className="text-sm text-gray-700 font-medium cursor-pointer">Inspected, verified and found OK as to quantity and specifications</label>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspection Details</label>
-                  <select value={iarForm?.inspectionDetails || ''} onChange={(e) => handleIarChange('inspectionDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
+                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspection Officer</label>
+                  <input type="text" value={iarForm?.inspectionOfficer || ''} onChange={(e) => handleIarChange('inspectionOfficer', e.target.value)} placeholder="Signature over Printed Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                </div>
+                <div className="pt-2">
+                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Inspection Details (Internal)</label>
+                  <select value={iarForm?.inspectionDetails || ''} onChange={(e) => handleIarChange('inspectionDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-gray-500">
                     <option value="">-- Select Status --</option>
                     <option value="verified">Inspected, verified and found in order as to quantity and specifications</option>
                     <option value="incomplete">Inspected but incomplete quantity</option>
@@ -201,14 +228,28 @@ export default function InspectionAcceptanceReport() {
 
               {/* Acceptance Section */}
               <div className="space-y-4 border border-gray-100 p-4 rounded-xl bg-[#F5F7FA]/30">
-                <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">Acceptance</h4>
+                <h4 className="font-semibold text-[#0F2D52] border-b border-gray-200 pb-2">ACCEPTANCE</h4>
                 <div>
-                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Accepted By</label>
-                  <input type="text" value={iarForm?.acceptanceOfficer || ''} onChange={(e) => handleIarChange('acceptanceOfficer', e.target.value)} placeholder="Property Officer Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Date Received</label>
+                  <input type="date" value={iarForm?.dateReceived || ''} onChange={(e) => handleIarChange('dateReceived', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none text-[#333333]" />
+                </div>
+                <div className="flex space-x-6 py-2">
+                  <div className="flex items-center space-x-2">
+                    <input type="checkbox" id="acceptanceComplete" checked={iarForm?.acceptanceComplete || false} onChange={(e) => handleIarChange('acceptanceComplete', e.target.checked as any)} className="w-4 h-4 text-[#0F2D52] rounded focus:ring-[#0F2D52]" />
+                    <label htmlFor="acceptanceComplete" className="text-sm text-gray-700 font-medium cursor-pointer">Complete</label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <input type="checkbox" id="acceptancePartial" checked={iarForm?.acceptancePartial || false} onChange={(e) => handleIarChange('acceptancePartial', e.target.checked as any)} className="w-4 h-4 text-[#0F2D52] rounded focus:ring-[#0F2D52]" />
+                    <label htmlFor="acceptancePartial" className="text-sm text-gray-700 font-medium cursor-pointer">Partial</label>
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Acceptance Details</label>
-                  <select value={iarForm?.acceptanceDetails || ''} onChange={(e) => handleIarChange('acceptanceDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-[#333333]">
+                  <label className="block text-xs font-semibold text-[#333333] uppercase tracking-wider mb-1">Inspection And Acceptance Lead</label>
+                  <input type="text" value={iarForm?.acceptanceOfficer || ''} onChange={(e) => handleIarChange('acceptanceOfficer', e.target.value)} placeholder="Signature over Printed Name" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white" />
+                </div>
+                <div className="pt-2">
+                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Acceptance Details (Internal)</label>
+                  <select value={iarForm?.acceptanceDetails || ''} onChange={(e) => handleIarChange('acceptanceDetails', e.target.value)} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none bg-white text-gray-500">
                     <option value="">-- Select Status --</option>
                     <option value="complete">Complete Delivery</option>
                     <option value="partial">Partial Delivery</option>
@@ -222,7 +263,7 @@ export default function InspectionAcceptanceReport() {
               <table className="w-full text-left min-w-[800px]">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="p-3 text-xs font-semibold text-gray-600 border-b">Stock No.</th>
+                    <th className="p-3 text-xs font-semibold text-gray-600 border-b">Item No.</th>
                     <th className="p-3 text-xs font-semibold text-gray-600 border-b">Unit</th>
                     <th className="p-3 text-xs font-semibold text-gray-600 border-b">Description</th>
                     <th className="p-3 text-xs font-semibold text-gray-600 border-b text-center">Quantity</th>

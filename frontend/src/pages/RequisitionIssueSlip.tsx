@@ -41,7 +41,6 @@ export default function RequisitionIssueSlip() {
           issuedDate: '',
           receivedBy: '',
           receivedDate: '',
-          receivedDate: '',
           entityName: 'Department of Information and Communications Technology Regional Office No. V',
           fundCluster: '',
           responsibilityCenterCode: '',

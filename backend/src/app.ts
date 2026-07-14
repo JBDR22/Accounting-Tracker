@@ -2,6 +2,7 @@ import express, { Application, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
+import authRouter from './routes/auth.routes';
 
 dotenv.config();
 
@@ -11,12 +12,16 @@ const app: Application = express();
 app.use(cors());
 app.use(express.json());
 
+// Prisma Client
+const prisma = new PrismaClient();
+
 // Routes
 app.get('/', (req: Request, res: Response) => {
     res.json({ status: 'Backend is running' });
 });
 
-const prisma = new PrismaClient();
+// Auth routes
+app.use('/api/auth', authRouter);
 
 app.get('/api/health/database', async (req: Request, res: Response) => {
     try {

@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import { authController } from '../controllers/auth.controller';
 
 const router = Router();
 
-// Endpoints will be registered here in a future milestone.
+// POST /api/auth/register
+router.post('/register', authController.register);
 
 export default router;

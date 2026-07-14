@@ -1,4 +1,40 @@
 import { Request, Response } from 'express';
+import { authService } from '../services/auth.service';
 
-// Placeholder — authentication logic will be implemented in a future milestone.
-export const authController = {};
+export const authController = {
+    async register(req: Request, res: Response): Promise<void> {
+        const { fullName, email, password } = req.body;
+
+        try {
+            const user = await authService.registerUser(fullName, email, password);
+            res.status(201).json({
+                message: 'User registered successfully.',
+                user,
+            });
+        } catch (error: any) {
+            switch (error.message) {
+                case 'VALIDATION_FULL_NAME_REQUIRED':
+                    res.status(400).json({ error: 'fullName is required.' });
+                    return;
+                case 'VALIDATION_EMAIL_REQUIRED':
+                    res.status(400).json({ error: 'email is required.' });
+                    return;
+                case 'VALIDATION_EMAIL_INVALID':
+                    res.status(400).json({ error: 'email format is invalid.' });
+                    return;
+                case 'VALIDATION_PASSWORD_REQUIRED':
+                    res.status(400).json({ error: 'password is required.' });
+                    return;
+                case 'VALIDATION_PASSWORD_TOO_SHORT':
+                    res.status(400).json({ error: 'password must be at least 8 characters.' });
+                    return;
+                case 'EMAIL_ALREADY_EXISTS':
+                    res.status(409).json({ error: 'Email is already in use.' });
+                    return;
+                default:
+                    console.error('[register]', error);
+                    res.status(500).json({ error: 'Internal server error.' });
+            }
+        }
+    },
+};

@@ -61,4 +61,44 @@ export const authService = {
 
         return user;
     },
+
+    async loginUser(email: string, password: string) {
+        // --- Normalize inputs ---
+        const normalizedEmail = email?.trim().toLowerCase();
+
+        // --- Validation ---
+        if (!normalizedEmail) {
+            throw new Error('VALIDATION_EMAIL_REQUIRED');
+        }
+
+        if (!password) {
+            throw new Error('VALIDATION_PASSWORD_REQUIRED');
+        }
+
+        // --- Find user ---
+        const user = await prisma.user.findUnique({
+            where: { email: normalizedEmail },
+        });
+
+        if (!user) {
+            // Distinct code for internal logging; client receives a generic 401
+            throw new Error('USER_NOT_FOUND');
+        }
+
+        // --- Verify password ---
+        const isMatch = await bcrypt.compare(password, user.password);
+
+        if (!isMatch) {
+            throw new Error('INVALID_CREDENTIALS');
+        }
+
+        // --- Return safe user (password intentionally excluded) ---
+        return {
+            id: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            role: user.role,
+            createdAt: user.createdAt,
+        };
+    },
 };

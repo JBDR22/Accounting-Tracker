@@ -37,4 +37,36 @@ export const authController = {
             }
         }
     },
+
+    async login(req: Request, res: Response): Promise<void> {
+        const { email, password } = req.body;
+
+        try {
+            const user = await authService.loginUser(email, password);
+            res.status(200).json({
+                message: 'Login successful.',
+                user,
+            });
+        } catch (error: any) {
+            switch (error.message) {
+                case 'VALIDATION_EMAIL_REQUIRED':
+                    res.status(400).json({ error: 'email is required.' });
+                    return;
+                case 'VALIDATION_PASSWORD_REQUIRED':
+                    res.status(400).json({ error: 'password is required.' });
+                    return;
+                case 'USER_NOT_FOUND':
+                    // Intentionally same response as INVALID_CREDENTIALS
+                    console.warn('[login] USER_NOT_FOUND for:', email);
+                    res.status(401).json({ error: 'Invalid email or password.' });
+                    return;
+                case 'INVALID_CREDENTIALS':
+                    res.status(401).json({ error: 'Invalid email or password.' });
+                    return;
+                default:
+                    console.error('[login]', error);
+                    res.status(500).json({ error: 'Internal server error.' });
+            }
+        }
+    },
 };

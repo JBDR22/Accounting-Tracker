@@ -113,4 +113,26 @@ export const authService = {
 
         return { token, user: safeUser };
     },
+
+    async getMe(id: number) {
+        // --- Fetch latest user data from DB ---
+        const user = await prisma.user.findUnique({
+            where: { id },
+            select: {
+                id: true,
+                fullName: true,
+                email: true,
+                role: true,
+                createdAt: true,
+                // password intentionally excluded
+            },
+        });
+
+        if (!user) {
+            // User was deleted after the JWT was issued
+            throw new Error('USER_NOT_FOUND');
+        }
+
+        return user;
+    },
 };

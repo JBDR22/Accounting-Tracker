@@ -70,4 +70,27 @@ export const authController = {
             }
         }
     },
+
+    async me(req: Request, res: Response): Promise<void> {
+        // --- Guard: req.user should always be set by authMiddleware ---
+        // This check defends against accidental route misconfiguration.
+        if (!req.user) {
+            res.status(401).json({ error: 'Unauthorized.' });
+            return;
+        }
+
+        try {
+            const user = await authService.getMe(req.user.id);
+            res.status(200).json({ user });
+        } catch (error: any) {
+            switch (error.message) {
+                case 'USER_NOT_FOUND':
+                    res.status(404).json({ error: 'User not found.' });
+                    return;
+                default:
+                    console.error('[me]', error);
+                    res.status(500).json({ error: 'Internal server error.' });
+            }
+        }
+    },
 };

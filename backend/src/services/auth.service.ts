@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import prisma from '../lib/prisma';
+import { jwtUtils, JwtPayload } from '../utils/jwt';
 
 const SALT_ROUNDS = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -93,12 +94,23 @@ export const authService = {
         }
 
         // --- Return safe user (password intentionally excluded) ---
-        return {
+        const safeUser = {
             id: user.id,
             fullName: user.fullName,
             email: user.email,
             role: user.role,
             createdAt: user.createdAt,
         };
+
+        // --- Generate JWT ---
+        const payload: JwtPayload = {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+        };
+
+        const token = jwtUtils.generateToken(payload);
+
+        return { token, user: safeUser };
     },
 };

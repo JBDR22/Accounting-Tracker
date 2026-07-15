@@ -42,9 +42,10 @@ export const authController = {
         const { email, password } = req.body;
 
         try {
-            const user = await authService.loginUser(email, password);
+            const { token, user } = await authService.loginUser(email, password);
             res.status(200).json({
                 message: 'Login successful.',
+                token,
                 user,
             });
         } catch (error: any) {

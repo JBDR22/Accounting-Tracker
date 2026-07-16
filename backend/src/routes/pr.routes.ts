@@ -1,0 +1,22 @@
+import { Router } from 'express';
+import { prController } from '../controllers/pr.controller';
+import { authMiddleware } from '../middleware/auth.middleware';
+
+const router = Router();
+
+// All Purchase Request routes require a valid JWT.
+router.use(authMiddleware);
+
+// GET    /api/purchase-requests        → list all
+// POST   /api/purchase-requests        → create new (status always "Draft")
+// GET    /api/purchase-requests/:id    → get single
+// PUT    /api/purchase-requests/:id    → update
+// DELETE /api/purchase-requests/:id    → delete
+
+router.get('/',    prController.getAll);
+router.post('/',   prController.create);
+router.get('/:id', prController.getById);
+router.put('/:id', prController.update);
+router.delete('/:id', prController.remove);
+
+export default router;

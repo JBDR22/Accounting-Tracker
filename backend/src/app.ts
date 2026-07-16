@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import authRouter from './routes/auth.routes';
+import prRouter from './routes/pr.routes';
 
 dotenv.config();
 
@@ -22,6 +23,10 @@ app.get('/', (req: Request, res: Response) => {
 
 // Auth routes
 app.use('/api/auth', authRouter);
+
+// Purchase Request routes
+app.use('/api/purchase-requests', prRouter);
+
 
 app.get('/api/health/database', async (req: Request, res: Response) => {
     try {

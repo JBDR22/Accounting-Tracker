@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,35 +6,6 @@ datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
-
-// ==========================================
-// USER / AUTH
-// ==========================================
-
-enum Role {
-  ADMIN
-  USER
-}
-
-model User {
-  id               Int               @id @default(autoincrement())
-  fullName         String
-  email            String            @unique
-  password         String
-  role             Role              @default(USER)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-
-  purchaseRequests PurchaseRequest[]
-}
-
-// ==========================================
-// PURCHASE REQUEST
-// ==========================================
-// - `amount`    is NOT stored; computed from items at response time.
-// - `status`    is a plain String; valid values enforced in pr.service.ts.
-// - Date fields use @db.Date (stored as DATE in MySQL, no time component).
-// - `createdById` links each PR to the authenticated user who created it.
 
 model PurchaseRequest {
   id                    Int       @id @default(autoincrement())
@@ -49,8 +17,6 @@ model PurchaseRequest {
   supplier              String
   purpose               String    @db.Text
   status                String    @default("Draft")
-
-  // Optional metadata fields
   controlNumber         String?
   saiNumber             String?
   saiDate               DateTime? @db.Date
@@ -59,19 +25,21 @@ model PurchaseRequest {
   approvedBy            String?
   approvedByDesignation String?
   approvedByDate        DateTime? @db.Date
-
   createdById           Int
-  createdBy             User      @relation(fields: [createdById], references: [id])
-
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
-
   items                 PRItem[]
+  createdBy             user      @relation(fields: [createdById], references: [id])
 
+  // Form Relationships (1:1)
+  ris             RequisitionIssueSlip?
+  pcv             PettyCashVoucher?
+  iar             InspectionAcceptanceReport?
+  officialReceipt OfficialReceipt?
+
+  @@index([createdById], map: "purchase_requests_createdById_fkey")
   @@map("purchase_requests")
 }
-
-// - `totalCost` is NOT stored; computed as quantity × unitCost at response time.
 
 model PRItem {
   id                Int             @id @default(autoincrement())
@@ -81,8 +49,165 @@ model PRItem {
   description       String
   quantity          Int
   unitCost          Decimal         @db.Decimal(12, 2)
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+
+  // Item-level Form Relationships (1:1)
+  risItem           RISItem?
+  iarItem           IARItem?
+
+  @@index([purchaseRequestId], map: "pr_items_purchaseRequestId_fkey")
+  @@map("pr_items")
+}
+
+model user {
+  id               Int               @id @default(autoincrement())
+  fullName         String
+  email            String            @unique(map: "User_email_key")
+  password         String
+  role             user_role         @default(USER)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  purchaseRequests PurchaseRequest[]
+}
+
+enum user_role {
+  ADMIN
+  USER
+}
+
+// ==========================================
+// FORM MODELS
+// ==========================================
+
+model RequisitionIssueSlip {
+  id                        Int       @id @default(autoincrement())
+  purchaseRequestId         Int       @unique
+  risNumber                 String    @unique
+  requestedBy               String?
+  requestedDate             DateTime? @db.Date
+  approvedBy                String?
+  approvedDate              DateTime? @db.Date
+  issuedBy                  String?
+  issuedDate                DateTime? @db.Date
+  receivedBy                String?
+  receivedDate              DateTime? @db.Date
+  entityName                String?
+  fundCluster               String?
+  responsibilityCenterCode  String?
+  requestedDesignation      String?
+  approvedDesignation       String?
+  issuedDesignation         String?
+  receivedDesignation       String?
+
+  purchaseRequest           PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  
+  @@map("requisition_issue_slips")
+}
+
+model RISItem {
+  id                Int       @id @default(autoincrement())
+  prItemId          Int       @unique
+  stockAvailableYes Boolean   @default(false)
+  stockAvailableNo  Boolean   @default(false)
+  issueQty          Int       @default(0)
+  remarks           String?   @db.Text
+
+  prItem            PRItem    @relation(fields: [prItemId], references: [id], onDelete: Cascade)
+
+  @@map("ris_items")
+}
+
+model PettyCashVoucher {
+  id                        Int       @id @default(autoincrement())
+  purchaseRequestId         Int       @unique
+  controlNumber             String    @unique
+  payee                     String?
+  particulars               String?   @db.Text
+  amount                    Decimal?  @db.Decimal(12, 2)
+  date                      DateTime? @db.Date
+  explanation               String?   @db.Text
+  supportingDocuments       String?   @db.Text
+  paymentInformation        String?   @db.Text
+  responsibilityCenterCode  String?
+  preparedBy                String?
+  approvedBy                String?
+  receivedBy                String?
+  entityName                String?
+  fundCluster               String?
+  address                   String?
+  totalAmountGranted        Decimal?  @db.Decimal(12, 2)
+  totalAmountPaidPerOR      Decimal?  @db.Decimal(12, 2)
+  amountRefundedReimbursed  Decimal?  @db.Decimal(12, 2)
+  requestedBy               String?
+  paidBy                    String?
+  cashReceivedBy            String?
+  receivedRefund            Boolean   @default(false)
+  reimbursementPaid         Boolean   @default(false)
+  liquidationSubmitted      Boolean   @default(false)
+  pettyCashCustodian        String?
+  reimbursementReceivedBy   String?
+  dateOfRequest             DateTime? @db.Date
+  dateOfLiquidation         DateTime? @db.Date
+
+  purchaseRequest           PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+
+  @@map("petty_cash_vouchers")
+}
+
+model InspectionAcceptanceReport {
+  id                    Int       @id @default(autoincrement())
+  purchaseRequestId     Int       @unique
+  iarNumber             String    @unique
+  supplier              String?
+  invoiceNumber         String?
+  invoiceDate           DateTime? @db.Date
+  inspectionDate        DateTime? @db.Date
+  acceptanceDate        DateTime? @db.Date
+  inspectionOfficer     String?
+  acceptanceOfficer     String?
+  remarks               String?   @db.Text
+  dateReceived          DateTime? @db.Date
+  inspectionDetails     String?   @db.Text
+  acceptanceDetails     String?   @db.Text
+  poNumber              String?
+  poDate                DateTime? @db.Date
+  iarDate               DateTime? @db.Date
+  requisitioningOffice  String?
+  inspectedVerifiedOk   Boolean   @default(false)
+  acceptanceComplete    Boolean   @default(false)
+  acceptancePartial     Boolean   @default(false)
+
+  purchaseRequest       PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+
+  @@map("inspection_acceptance_reports")
+}
+
+model IARItem {
+  id          Int     @id @default(autoincrement())
+  prItemId    Int     @unique
+  condition   String?
+
+  prItem      PRItem  @relation(fields: [prItemId], references: [id], onDelete: Cascade)
+
+  @@map("iar_items")
+}
+
+model OfficialReceipt {
+  id                Int       @id @default(autoincrement())
+  purchaseRequestId Int       @unique
+  orNumber          String    @unique
+  supplier          String?
+  amount            Decimal?  @db.Decimal(12, 2)
+  receiptDate       DateTime? @db.Date
+  paymentMethod     String?
+  remarks           String?   @db.Text
+  fundCluster       String?
+  dateReceived      DateTime? @db.Date
+  draweeBank        String?
+  checkNumber       String?
+  collectingOfficer String?
 
   purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
 
-  @@map("pr_items")
+  @@map("official_receipts")
 }

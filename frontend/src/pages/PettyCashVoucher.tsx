@@ -10,8 +10,13 @@ export default function PettyCashVoucher() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
 
   useEffect(() => {
-    const loadPRs = () => {
-      setPurchaseRequests(getPurchaseRequests());
+    const loadPRs = async () => {
+      try {
+        const data = await getPurchaseRequests();
+        setPurchaseRequests(data);
+      } catch (error) {
+        console.error("Failed to fetch PRs:", error);
+      }
     };
     loadPRs();
     window.addEventListener('pr_saved', loadPRs);
@@ -69,7 +74,7 @@ export default function PettyCashVoucher() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPR || !pcvForm) return;
 
     if (!pcvForm.controlNumber.trim()) {
@@ -83,8 +88,12 @@ export default function PettyCashVoucher() {
       controlNumber: pcvForm.controlNumber
     };
 
-    updatePurchaseRequest(selectedPR.id, updatedPR);
-    notify.success('PCV saved successfully!');
+    try {
+      await updatePurchaseRequest(selectedPR.id, updatedPR);
+      notify.success('PCV saved successfully!');
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to save PCV.');
+    }
   };
 
   return (

@@ -12,7 +12,7 @@ import OfficialReceipt from './pages/OfficialReceipt';
 import { MENU_ITEMS } from './components/layout/Sidebar';
 
 export default function AccountingTracker() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem('token'));
   const [activePage, setActivePage] = useState('dashboard');
   
   if (!isLoggedIn) {
@@ -55,7 +55,10 @@ export default function AccountingTracker() {
       <MainLayout 
         activePage={activePage} 
         setActivePage={setActivePage} 
-        onLogout={() => setIsLoggedIn(false)}
+        onLogout={() => {
+          localStorage.removeItem('token');
+          setIsLoggedIn(false);
+        }}
       >
         {renderActivePage()}
       </MainLayout>
@@ -67,18 +70,38 @@ export default function AccountingTracker() {
 // LOGIN SCREEN COMPONENT
 // ==========================================
 function LoginScreen({ onLogin }: { onLogin: () => void }) {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username || !password) {
-      setError('Please enter both username and password.');
+    if (!email || !password) {
+      setError('Please enter both email and password.');
       return;
     }
     setError('');
-    onLogin();
+    
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Login failed');
+      }
+
+      localStorage.setItem('token', data.token);
+      onLogin();
+    } catch (err: any) {
+      setError(err.message || 'An error occurred during login.');
+    }
   };
 
   return (
@@ -103,13 +126,13 @@ function LoginScreen({ onLogin }: { onLogin: () => void }) {
           )}
           
           <div>
-            <label className="block text-sm font-medium text-[#333333] mb-1">Username</label>
+            <label className="block text-sm font-medium text-[#333333] mb-1">Email</label>
             <input 
               type="text" 
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#0F2D52] focus:ring-1 focus:ring-[#0F2D52] outline-none transition-all"
-              placeholder="Enter your username"
+              placeholder="Enter your email"
             />
           </div>
           

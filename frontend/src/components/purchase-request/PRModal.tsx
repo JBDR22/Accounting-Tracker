@@ -64,7 +64,7 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
   const [supplier, setSupplier] = useState(prToEdit?.supplier || '');
   const [purpose, setPurpose] = useState(prToEdit?.purpose || '');
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!prNumber || !date || !selectedDivision || !selectedOffice || !supplier || !purpose) {
       notify.warning('Please fill in all required fields.');
       return;
@@ -103,16 +103,20 @@ export default function PRModal({ onClose, prToEdit }: PRModalProps) {
       }))
     };
 
-    if (prToEdit) {
-      updatePurchaseRequest(prToEdit.id, updatedPR as PRType);
-      notify.success('Purchase Request updated successfully!');
-    } else {
-      savePurchaseRequest(updatedPR as PRType);
-      notify.success('Purchase Request saved successfully!');
+    try {
+      if (prToEdit) {
+        await updatePurchaseRequest(prToEdit.id, updatedPR as PRType);
+        notify.success('Purchase Request updated successfully!');
+      } else {
+        await savePurchaseRequest(updatedPR as PRType);
+        notify.success('Purchase Request saved successfully!');
+      }
+      onClose();
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to save Purchase Request.');
     }
-
-    onClose();
   };
+
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">

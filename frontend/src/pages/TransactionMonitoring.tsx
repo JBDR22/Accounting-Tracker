@@ -11,8 +11,13 @@ export default function TransactionMonitoring({ setActivePage }: { setActivePage
   const [editingPR, setEditingPR] = useState<PurchaseRequest | null>(null);
 
   useEffect(() => {
-    const loadPRs = () => {
-      setPurchaseRequests(getPurchaseRequests());
+    const loadPRs = async () => {
+      try {
+        const data = await getPurchaseRequests();
+        setPurchaseRequests(data);
+      } catch (error) {
+        console.error("Failed to fetch PRs:", error);
+      }
     };
 
     loadPRs();

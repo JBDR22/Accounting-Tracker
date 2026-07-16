@@ -10,8 +10,13 @@ export default function RequisitionIssueSlip() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
 
   useEffect(() => {
-    const loadPRs = () => {
-      setPurchaseRequests(getPurchaseRequests());
+    const loadPRs = async () => {
+      try {
+        const data = await getPurchaseRequests();
+        setPurchaseRequests(data);
+      } catch (error) {
+        console.error("Failed to fetch PRs:", error);
+      }
     };
     loadPRs();
     window.addEventListener('pr_saved', loadPRs);
@@ -77,7 +82,7 @@ export default function RequisitionIssueSlip() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPR || !risForm) return;
     
     if (!risForm.risNumber.trim()) {
@@ -90,8 +95,12 @@ export default function RequisitionIssueSlip() {
       ris: risForm
     };
 
-    updatePurchaseRequest(selectedPR.id, updatedPR);
-    notify.success('RIS saved successfully!');
+    try {
+      await updatePurchaseRequest(selectedPR.id, updatedPR);
+      notify.success('RIS saved successfully!');
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to save RIS.');
+    }
   };
 
   return (

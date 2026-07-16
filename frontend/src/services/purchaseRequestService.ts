@@ -1,57 +1,69 @@
 import type { PurchaseRequest } from '../data/mockData';
 
-const STORAGE_KEY = 'purchaseRequests';
+// ==========================================
+// CONFIG
+// ==========================================
 
-export const getPurchaseRequests = (): PurchaseRequest[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? JSON.parse(stored) : [];
-  } catch (error) {
-    console.error('Failed to parse purchase requests from localStorage:', error);
-    return [];
-  }
-};
+const API_BASE = 'http://localhost:5000/api';
 
-export const savePurchaseRequest = (purchaseRequest: PurchaseRequest): void => {
-  try {
-    const existingPRs = getPurchaseRequests();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...existingPRs, purchaseRequest]));
-    window.dispatchEvent(new Event('pr_saved'));
-  } catch (error) {
-    console.error('Failed to save purchase request:', error);
-  }
-};
+/**
+ * Reads the JWT from localStorage and returns the Authorization header.
+ * The token will be present once the authentication flow is connected
+ * (future milestone). Until then API calls return 401, which is expected.
+ */
+function getAuthHeader(): Record<string, string> {
+    const token = localStorage.getItem('token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
-export const updatePurchaseRequest = (id: string, updatedPurchaseRequest: PurchaseRequest): void => {
-  try {
-    const existingPRs = getPurchaseRequests();
-    const index = existingPRs.findIndex(pr => pr.id === id);
-    if (index !== -1) {
-      existingPRs[index] = updatedPurchaseRequest;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(existingPRs));
-      window.dispatchEvent(new Event('pr_saved'));
+// ==========================================
+// SHARED REQUEST HELPER
+// ==========================================
+
+async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T> {
+    const response = await fetch(`${API_BASE}${url}`, {
+        headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeader(),
+        },
+        ...options,
+    });
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? `Request failed with status ${response.status}`);
     }
-  } catch (error) {
-    console.error('Failed to update purchase request:', error);
-  }
+
+    return response.json() as Promise<T>;
+}
+
+// ==========================================
+// PR SERVICE — replaces localStorage
+// ==========================================
+
+export const getPurchaseRequests = async (): Promise<PurchaseRequest[]> => {
+    return apiRequest<PurchaseRequest[]>('/purchase-requests');
 };
 
-export const deletePurchaseRequest = (id: string): void => {
-  try {
-    const existingPRs = getPurchaseRequests();
-    const updatedPRs = existingPRs.filter(pr => pr.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedPRs));
+export const savePurchaseRequest = async (purchaseRequest: PurchaseRequest): Promise<void> => {
+    await apiRequest<PurchaseRequest>('/purchase-requests', {
+        method: 'POST',
+        body: JSON.stringify(purchaseRequest),
+    });
     window.dispatchEvent(new Event('pr_saved'));
-  } catch (error) {
-    console.error('Failed to delete purchase request:', error);
-  }
 };
 
-export const clearPurchaseRequests = (): void => {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
+export const updatePurchaseRequest = async (id: string, updatedPurchaseRequest: PurchaseRequest): Promise<void> => {
+    await apiRequest<PurchaseRequest>(`/purchase-requests/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedPurchaseRequest),
+    });
     window.dispatchEvent(new Event('pr_saved'));
-  } catch (error) {
-    console.error('Failed to clear purchase requests:', error);
-  }
+};
+
+export const deletePurchaseRequest = async (id: string): Promise<void> => {
+    await apiRequest<{ success: boolean }>(`/purchase-requests/${id}`, {
+        method: 'DELETE',
+    });
+    window.dispatchEvent(new Event('pr_saved'));
 };

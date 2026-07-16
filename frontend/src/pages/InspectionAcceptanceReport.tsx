@@ -10,8 +10,13 @@ export default function InspectionAcceptanceReport() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
 
   useEffect(() => {
-    const loadPRs = () => {
-      setPurchaseRequests(getPurchaseRequests());
+    const loadPRs = async () => {
+      try {
+        const data = await getPurchaseRequests();
+        setPurchaseRequests(data);
+      } catch (error) {
+        console.error("Failed to fetch PRs:", error);
+      }
     };
     loadPRs();
     window.addEventListener('pr_saved', loadPRs);
@@ -80,7 +85,7 @@ export default function InspectionAcceptanceReport() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPR || !iarForm) return;
 
     if (!iarForm.iarNumber.trim()) {
@@ -93,8 +98,12 @@ export default function InspectionAcceptanceReport() {
       iar: iarForm
     };
 
-    updatePurchaseRequest(selectedPR.id, updatedPR);
-    notify.success('IAR saved successfully!');
+    try {
+      await updatePurchaseRequest(selectedPR.id, updatedPR);
+      notify.success('IAR saved successfully!');
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to save IAR.');
+    }
   };
 
   return (

@@ -10,8 +10,13 @@ export default function OfficialReceipt() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
 
   useEffect(() => {
-    const loadPRs = () => {
-      setPurchaseRequests(getPurchaseRequests());
+    const loadPRs = async () => {
+      try {
+        const data = await getPurchaseRequests();
+        setPurchaseRequests(data);
+      } catch (error) {
+        console.error("Failed to fetch PRs:", error);
+      }
     };
     loadPRs();
     window.addEventListener('pr_saved', loadPRs);
@@ -52,7 +57,7 @@ export default function OfficialReceipt() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!selectedPR || !orForm) return;
 
     if (!orForm.orNumber.trim()) {
@@ -65,8 +70,12 @@ export default function OfficialReceipt() {
       officialReceipt: orForm
     };
 
-    updatePurchaseRequest(selectedPR.id, updatedPR);
-    notify.success('Official Receipt saved successfully!');
+    try {
+      await updatePurchaseRequest(selectedPR.id, updatedPR);
+      notify.success('Official Receipt saved successfully!');
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to save Official Receipt.');
+    }
   };
 
   return (

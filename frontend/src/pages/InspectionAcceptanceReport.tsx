@@ -4,10 +4,12 @@ import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchase
 import type { PurchaseRequest, IARData, IARItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
+import IARPrint from './print/IARPrint';
 
 export default function InspectionAcceptanceReport() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+  const [printing, setPrinting] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -62,7 +64,7 @@ export default function InspectionAcceptanceReport() {
     } else {
       setIarForm(null);
     }
-  }, [selectedPRId, purchaseRequests]);
+  }, [selectedPR]);
 
   const handleIarChange = (field: keyof IARData, value: string) => {
     if (iarForm) {
@@ -112,7 +114,12 @@ export default function InspectionAcceptanceReport() {
         <h2 className="text-2xl font-bold text-[#0F2D52]">Inspection & Acceptance Report</h2>
         {selectedPR && (
           <div className="flex space-x-2">
-            <button className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm">
+            <button 
+              type="button" 
+              onClick={() => setPrinting(true)} 
+              disabled={!selectedPR?.iar}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
@@ -309,6 +316,10 @@ export default function InspectionAcceptanceReport() {
           <p className="text-lg font-medium text-gray-500">Please select a Purchase Request to continue</p>
           <p className="text-sm text-gray-400 mt-1">Master data will be automatically populated.</p>
         </div>
+      )}
+
+      {printing && selectedPR?.iar && (
+        <IARPrint transaction={selectedPR} onClose={() => setPrinting(false)} />
       )}
     </div>
   );

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, Eye, Edit, Trash2, Printer, Database } from 'lucide-react';
+import { toast } from 'sonner';
 import PRModal from '../components/purchase-request/PRModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';
 import PrintView from '../components/purchase-request/PrintView';
 import type { PurchaseRequest as PRType } from '../data/mockData';
-import { getPurchaseRequests } from '../services/purchaseRequestService';
+import { getPurchaseRequests, deletePurchaseRequest } from '../services/purchaseRequestService';
 
 export default function PurchaseRequest() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -12,6 +13,8 @@ export default function PurchaseRequest() {
   const [editingPR, setEditingPR] = useState<PRType | null>(null);
   const [printingPR, setPrintingPR] = useState<PRType | null>(null);
   const [purchaseRequests, setPurchaseRequests] = useState<PRType[]>([]);
+  const [prToDelete, setPrToDelete] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -27,6 +30,22 @@ export default function PurchaseRequest() {
     window.addEventListener('pr_saved', loadPRs);
     return () => window.removeEventListener('pr_saved', loadPRs);
   }, []);
+
+  const confirmDelete = async () => {
+    if (!prToDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deletePurchaseRequest(prToDelete);
+      setPurchaseRequests(prev => prev.filter(pr => pr.id !== prToDelete));
+      toast.success("Purchase Request deleted successfully.");
+    } catch (error: any) {
+      console.error("Failed to delete PR:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to delete Purchase Request.");
+    } finally {
+      setIsDeleting(false);
+      setPrToDelete(null);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -105,7 +124,7 @@ export default function PurchaseRequest() {
                     <button onClick={() => setPrintingPR(pr)} className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Print">
                       <Printer className="w-4 h-4" />
                     </button>
-                    <button className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
+                    <button onClick={() => setPrToDelete(pr.id)} className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </td>
@@ -129,6 +148,41 @@ export default function PurchaseRequest() {
       {editingPR && <PRModal prToEdit={editingPR} onClose={() => setEditingPR(null)} />}
       {viewingPR && <TransactionViewModal transaction={viewingPR} onClose={() => setViewingPR(null)} />}
       {printingPR && <PrintView transaction={printingPR} onClose={() => setPrintingPR(null)} />}
+      
+      {/* Delete Confirmation Modal */}
+      {prToDelete && (
+        <div 
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => !isDeleting && setPrToDelete(null)}
+        >
+          <div 
+            className="bg-white rounded-xl shadow-lg w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-xl font-bold text-[#0F2D52] mb-2">Delete Purchase Request</h3>
+            <p className="text-[#333333] mb-6 leading-relaxed">
+              Are you sure you want to delete this Purchase Request?
+              This action cannot be undone and will permanently remove all related documents (RIS, PCV, IAR, OR).
+            </p>
+            <div className="flex justify-end space-x-3">
+              <button 
+                onClick={() => setPrToDelete(null)}
+                disabled={isDeleting}
+                className="px-4 py-2 text-[#333333] hover:bg-gray-100 font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={confirmDelete}
+                disabled={isDeleting}
+                className="px-4 py-2 bg-[#C62828] hover:bg-red-700 text-white font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

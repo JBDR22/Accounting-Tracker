@@ -4,10 +4,12 @@ import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchase
 import type { PurchaseRequest, PCVData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
+import PCVPrint from './print/PCVPrint';
 
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+  const [printing, setPrinting] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -66,7 +68,7 @@ export default function PettyCashVoucher() {
     } else {
       setPcvForm(null);
     }
-  }, [selectedPRId, purchaseRequests]);
+  }, [selectedPR]);
 
   const handlePcvChange = (field: keyof PCVData, value: string) => {
     if (pcvForm) {
@@ -102,7 +104,12 @@ export default function PettyCashVoucher() {
         <h2 className="text-2xl font-bold text-[#0F2D52]">Petty Cash Voucher</h2>
         {selectedPR && (
           <div className="flex space-x-2">
-            <button className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm">
+            <button 
+              type="button" 
+              onClick={() => setPrinting(true)} 
+              disabled={!selectedPR?.pcv}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
               <Printer className="w-4 h-4" />
               <span>Print</span>
             </button>
@@ -292,6 +299,10 @@ export default function PettyCashVoucher() {
           <p className="text-lg font-medium text-gray-500">Please select a Purchase Request to continue</p>
           <p className="text-sm text-gray-400 mt-1">Master data will be automatically populated.</p>
         </div>
+      )}
+
+      {printing && selectedPR?.pcv && (
+        <PCVPrint transaction={selectedPR} onClose={() => setPrinting(false)} />
       )}
     </div>
   );

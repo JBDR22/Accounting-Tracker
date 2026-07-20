@@ -1,6 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import type { PurchaseRequest } from '../../data/mockData';
+import type { PurchaseRequest } from '../../types';
 
 interface TransactionViewModalProps {
   transaction: PurchaseRequest;

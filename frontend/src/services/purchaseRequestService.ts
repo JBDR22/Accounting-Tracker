@@ -1,4 +1,4 @@
-import type { PurchaseRequest } from '../data/mockData';
+import type { PurchaseRequest } from '../types';
 
 // ==========================================
 // CONFIG

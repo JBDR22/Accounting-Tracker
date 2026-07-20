@@ -4,7 +4,7 @@ import SearchableSelect from '../common/SearchableSelect';
 import AddOptionModal from '../common/AddOptionModal';
 import ItemsTable from './ItemsTable';
 import type { PRItem } from './ItemsTable';
-import type { PurchaseRequest as PRType } from '../../data/mockData';
+import type { PurchaseRequest as PRType } from '../../types';
 import ApprovalSection from './ApprovalSection';
 import { savePurchaseRequest, updatePurchaseRequest } from '../../services/purchaseRequestService';
 import { notify } from '../../utils/notify';

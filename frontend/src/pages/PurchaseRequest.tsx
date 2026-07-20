@@ -3,8 +3,8 @@ import { Plus, Search, Eye, Edit, Trash2, Printer, Database } from 'lucide-react
 import { toast } from 'sonner';
 import PRModal from '../components/purchase-request/PRModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';
-import PrintView from '../components/purchase-request/PrintView';
-import type { PurchaseRequest as PRType } from '../data/mockData';
+import PurchaseRequestPrint from './print/PurchaseRequestPrint';
+import type { PurchaseRequest as PRType } from '../types';
 import { getPurchaseRequests, deletePurchaseRequest } from '../services/purchaseRequestService';
 
 export default function PurchaseRequest() {
@@ -147,7 +147,7 @@ export default function PurchaseRequest() {
       {isModalOpen && <PRModal onClose={() => setIsModalOpen(false)} />}
       {editingPR && <PRModal prToEdit={editingPR} onClose={() => setEditingPR(null)} />}
       {viewingPR && <TransactionViewModal transaction={viewingPR} onClose={() => setViewingPR(null)} />}
-      {printingPR && <PrintView transaction={printingPR} onClose={() => setPrintingPR(null)} />}
+      {printingPR && <PurchaseRequestPrint transaction={printingPR} onClose={() => setPrintingPR(null)} />}
       
       {/* Delete Confirmation Modal */}
       {prToDelete && (

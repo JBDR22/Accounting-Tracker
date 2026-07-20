@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, ChevronDown } from 'lucide-react';
-import type { PurchaseRequest } from '../../data/mockData';
+import type { PurchaseRequest } from '../../types';
 
 export interface PRSearchableSelectProps {
   purchaseRequests: PurchaseRequest[];

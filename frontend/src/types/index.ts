@@ -43,7 +43,6 @@ export interface PCVData {
   date: string;
   explanation: string;
   supportingDocuments: string;
-  // Additional UI fields
   paymentInformation?: string;
   responsibilityCenterCode?: string;
   preparedBy?: string;
@@ -101,7 +100,6 @@ export interface ORData {
   receiptDate: string;
   paymentMethod: string;
   remarks: string;
-  // UI Fields
   fundCluster?: string;
   dateReceived?: string;
   draweeBank?: string;
@@ -134,5 +132,3 @@ export interface PurchaseRequest {
   iar?: IARData;
   officialReceipt?: ORData;
 }
-
-

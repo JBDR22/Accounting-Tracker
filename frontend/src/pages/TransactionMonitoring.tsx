@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, Edit, FileText, Search, Database } from 'lucide-react';
-import type { PurchaseRequest } from '../data/mockData';
+import type { PurchaseRequest } from '../types';
 import { getPurchaseRequests } from '../services/purchaseRequestService';
 import PRModal from '../components/purchase-request/PRModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';

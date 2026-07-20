@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Save, Printer, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
-import type { PurchaseRequest, PCVData } from '../data/mockData';
+import type { PurchaseRequest, PCVData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
 

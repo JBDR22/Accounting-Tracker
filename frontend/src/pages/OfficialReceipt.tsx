@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Printer, Search } from 'lucide-react';
+import { Save, Search } from 'lucide-react';
 import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, ORData } from '../types';
 import { notify } from '../utils/notify';
@@ -49,7 +49,7 @@ export default function OfficialReceipt() {
     } else {
       setOrForm(null);
     }
-  }, [selectedPRId, purchaseRequests]);
+  }, [selectedPR]);
 
   const handleOrChange = (field: keyof ORData, value: string | number) => {
     if (orForm) {
@@ -62,6 +62,28 @@ export default function OfficialReceipt() {
 
     if (!orForm.orNumber.trim()) {
       notify.warning('OR Number is required.');
+      return;
+    }
+
+    const normalizedORNumber = orForm.orNumber.trim().toLowerCase();
+    const duplicateOR = purchaseRequests.find(
+      (pr) =>
+        pr.id !== selectedPR.id &&
+        pr.officialReceipt?.orNumber?.trim().toLowerCase() === normalizedORNumber
+    );
+
+    if (duplicateOR) {
+      notify.warning('This OR Number is already associated with another transaction.');
+      return;
+    }
+
+    if (
+      orForm.amount === undefined ||
+      orForm.amount === null ||
+      !Number.isFinite(orForm.amount) ||
+      orForm.amount <= 0
+    ) {
+      notify.warning('Please enter a valid amount greater than zero.');
       return;
     }
 
@@ -84,10 +106,6 @@ export default function OfficialReceipt() {
         <h2 className="text-2xl font-bold text-[#0F2D52]">Official Receipt</h2>
         {selectedPR && (
           <div className="flex space-x-2">
-            <button className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm">
-              <Printer className="w-4 h-4" />
-              <span>Print</span>
-            </button>
             <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
               <span>Save OR</span>

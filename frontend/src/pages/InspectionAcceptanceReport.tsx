@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Save, Printer, Search } from 'lucide-react';
-import { downloadIARXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import { Download, Loader2, Save, Printer, Search } from 'lucide-react';
+import { downloadIARPdf, downloadIARXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, IARData, IARItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
@@ -22,6 +22,7 @@ export default function InspectionAcceptanceReport() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [printing, setPrinting] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -147,12 +148,40 @@ export default function InspectionAcceptanceReport() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!selectedPR?.iar || downloadingPdf) return;
+
+    setDownloadingPdf(true);
+    let objectUrl: string | null = null;
+    try {
+      const blob = await downloadIARPdf(selectedPR.id);
+      const safeIarNumber = sanitizeFilenamePart(selectedPR.iar.iarNumber);
+      const safePrNumber = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
+      objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = safeIarNumber
+        ? `IAR-${safeIarNumber}.pdf`
+        : `IAR-PR-${safePrNumber}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      notify.success('IAR PDF downloaded successfully!');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to download IAR PDF.';
+      notify.error(message);
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <h2 className="text-2xl font-bold text-[#0F2D52]">Inspection & Acceptance Report</h2>
         {selectedPR && (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleDownloadXlsx}
@@ -161,6 +190,17 @@ export default function InspectionAcceptanceReport() {
             >
               <Download className="w-4 h-4" />
               <span>{downloading ? 'Downloading...' : 'Download XLSX'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={!selectedPR?.iar || downloadingPdf}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloadingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
             <button 
               type="button" 

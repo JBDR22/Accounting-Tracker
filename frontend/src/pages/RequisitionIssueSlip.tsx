@@ -4,6 +4,7 @@ import {
   getPurchaseRequests,
   updatePurchaseRequest,
   downloadRISXlsx,
+  downloadRISPdf,
 } from '../services/purchaseRequestService';
 import type { PurchaseRequest, RISData, RISItemData } from '../types';
 import { notify } from '../utils/notify';
@@ -27,6 +28,7 @@ export default function RequisitionIssueSlip() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [printing, setPrinting] = useState<boolean>(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -147,12 +149,38 @@ export default function RequisitionIssueSlip() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!selectedPR?.ris || downloadingPdf) return;
+    setDownloadingPdf(true);
+    let objectUrl: string | null = null;
+
+    try {
+      const blob = await downloadRISPdf(selectedPR.id);
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const risPart = sanitizeFilenamePart(selectedPR.ris.risNumber);
+      const prPart = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
+
+      link.href = objectUrl;
+      link.download = risPart ? `RIS-${risPart}.pdf` : `RIS-PR-${prPart}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      notify.success('RIS PDF downloaded successfully!');
+    } catch (error: unknown) {
+      notify.error(error instanceof Error ? error.message : 'Failed to download RIS PDF.');
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <h2 className="text-2xl font-bold text-[#0F2D52]">Requisition & Issue Slip</h2>
         {selectedPR && (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleDownloadXlsx}
@@ -163,6 +191,17 @@ export default function RequisitionIssueSlip() {
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={!selectedPR?.ris || downloadingPdf}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloadingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
             <button 
               type="button"

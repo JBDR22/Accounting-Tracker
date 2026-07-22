@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Save, Printer, Search } from 'lucide-react';
-import { downloadPCVXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import { Download, Loader2, Save, Printer, Search } from 'lucide-react';
+import { downloadPCVPdf, downloadPCVXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, PCVData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
@@ -22,6 +22,7 @@ export default function PettyCashVoucher() {
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [printing, setPrinting] = useState<boolean>(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -138,6 +139,35 @@ export default function PettyCashVoucher() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!selectedPR?.pcv || downloadingPdf) return;
+
+    setDownloadingPdf(true);
+    let objectUrl: string | null = null;
+
+    try {
+      const blob = await downloadPCVPdf(selectedPR.id);
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const controlPart = sanitizeFilenamePart(selectedPR.pcv.controlNumber);
+      const prPart = sanitizeFilenamePart(selectedPR.prNumber);
+
+      link.href = objectUrl;
+      link.download = controlPart
+        ? `PCV-${controlPart}.pdf`
+        : `PCV-PR-${prPart || selectedPR.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      notify.success('PCV PDF downloaded successfully!');
+    } catch (error: unknown) {
+      notify.error(error instanceof Error ? error.message : 'Failed to download PCV PDF.');
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
@@ -152,6 +182,17 @@ export default function PettyCashVoucher() {
             >
               <Download className="w-4 h-4" />
               <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={!selectedPR?.pcv || downloadingPdf}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloadingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
             <button 
               type="button" 

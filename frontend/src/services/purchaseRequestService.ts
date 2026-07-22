@@ -101,6 +101,39 @@ export const downloadPCVXlsx = async (purchaseRequestId: string): Promise<Blob> 
     return response.blob();
 };
 
+async function downloadPdf(
+    purchaseRequestId: string,
+    documentType: 'pr' | 'ris' | 'iar' | 'pcv',
+): Promise<Blob> {
+    const response = await fetch(
+        `${API_BASE}/purchase-requests/${encodeURIComponent(purchaseRequestId)}/${documentType}.pdf`,
+        { headers: getAuthHeader() },
+    );
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? `Request failed with status ${response.status}`);
+    }
+
+    return response.blob();
+}
+
+export const downloadPRPdf = async (purchaseRequestId: string): Promise<Blob> => {
+    return downloadPdf(purchaseRequestId, 'pr');
+};
+
+export const downloadRISPdf = async (purchaseRequestId: string): Promise<Blob> => {
+    return downloadPdf(purchaseRequestId, 'ris');
+};
+
+export const downloadIARPdf = async (purchaseRequestId: string): Promise<Blob> => {
+    return downloadPdf(purchaseRequestId, 'iar');
+};
+
+export const downloadPCVPdf = async (purchaseRequestId: string): Promise<Blob> => {
+    return downloadPdf(purchaseRequestId, 'pcv');
+};
+
 export const savePurchaseRequest = async (purchaseRequest: PurchaseRequest): Promise<void> => {
     await apiRequest<PurchaseRequest>('/purchase-requests', {
         method: 'POST',

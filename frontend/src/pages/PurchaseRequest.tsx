@@ -9,6 +9,7 @@ import {
   getPurchaseRequests,
   deletePurchaseRequest,
   downloadPurchaseRequestXlsx,
+  downloadPRPdf,
 } from '../services/purchaseRequestService';
 
 function sanitizeFilenamePart(value: string): string {
@@ -32,6 +33,7 @@ export default function PurchaseRequest() {
   const [prToDelete, setPrToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [downloadingPRId, setDownloadingPRId] = useState<string | null>(null);
+  const [downloadingPdfPRId, setDownloadingPdfPRId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -86,6 +88,31 @@ export default function PurchaseRequest() {
       toast.error(error instanceof Error ? error.message : 'Failed to download Purchase Request XLSX.');
     } finally {
       setDownloadingPRId(null);
+    }
+  };
+
+  const downloadPdf = async (pr: PRType) => {
+    if (downloadingPdfPRId) return;
+    setDownloadingPdfPRId(pr.id);
+
+    try {
+      const blob = await downloadPRPdf(pr.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const prPart = sanitizeFilenamePart(pr.prNumber);
+
+      link.href = url;
+      link.download = prPart ? `PR-${prPart}.pdf` : `Purchase-Request-${pr.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Purchase Request PDF downloaded.');
+    } catch (error: unknown) {
+      console.error('Failed to download Purchase Request PDF:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to download Purchase Request PDF.');
+    } finally {
+      setDownloadingPdfPRId(null);
     }
   };
 
@@ -176,6 +203,17 @@ export default function PurchaseRequest() {
                       {downloadingPRId === pr.id
                         ? <Loader2 className="w-4 h-4 animate-spin" />
                         : <Download className="w-4 h-4" />}
+                    </button>
+                    <button
+                      onClick={() => downloadPdf(pr)}
+                      disabled={downloadingPdfPRId !== null}
+                      className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={downloadingPdfPRId === pr.id ? 'Downloading PDF...' : 'Download PDF'}
+                      aria-label={downloadingPdfPRId === pr.id ? 'Downloading Purchase Request PDF' : 'Download Purchase Request PDF'}
+                    >
+                      {downloadingPdfPRId === pr.id
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : <span className="text-[10px] font-bold leading-4">PDF</span>}
                     </button>
                     <button onClick={() => setPrToDelete(pr.id)} className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
                       <Trash2 className="w-4 h-4" />

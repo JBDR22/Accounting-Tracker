@@ -4,9 +4,14 @@ import { IARExportError, iarExportService } from '../services/iar-export.service
 import { PRExportError, prExportService } from '../services/pr-export.service';
 import { RISExportError, risExportService } from '../services/ris-export.service';
 import { PCVExportError, pcvExportService } from '../services/pcv-export.service';
+import {
+    PDFConversionError,
+    pdfConversionService,
+} from '../services/pdf-conversion.service';
 
 const XLSX_CONTENT_TYPE =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PDF_CONTENT_TYPE = 'application/pdf';
 
 function sanitizeFilenamePart(value: string): string {
     return Array.from(value.trim(), (character) => {
@@ -20,7 +25,181 @@ function sanitizeFilenamePart(value: string): string {
         .slice(0, 100);
 }
 
+function sendPdf(res: Response, buffer: Buffer, filename: string): void {
+    res.setHeader('Content-Type', PDF_CONTENT_TYPE);
+    res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+    );
+    res.status(200).send(buffer);
+}
+
+function sendPdfConversionError(error: unknown, res: Response): boolean {
+    if (!(error instanceof PDFConversionError)) return false;
+    res.status(500).json({ error: error.message });
+    return true;
+}
+
 export const prController = {
+
+    async downloadPurchaseRequestPdf(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await prExportService.exportByPurchaseRequestId(id);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const baseFilename = `PR-${prPart}`;
+            const pdf = await pdfConversionService.convertXlsxBufferToPdf(
+                result.buffer,
+                baseFilename,
+                'pr',
+            );
+            sendPdf(res, pdf, `${baseFilename}.pdf`);
+        } catch (error: unknown) {
+            if (error instanceof PRExportError) {
+                if (error.code === 'PR_NOT_FOUND') {
+                    res.status(404).json({ error: 'Purchase Request not found.' });
+                    return;
+                }
+                if (error.code !== 'PR_TEMPLATE_INVALID') {
+                    const status = error.code.endsWith('_REQUIRED') ? 400 : 422;
+                    res.status(status).json({ error: 'Purchase Request data is not valid for PDF export.' });
+                    return;
+                }
+            }
+            if (sendPdfConversionError(error, res)) return;
+
+            console.error('[prController.downloadPurchaseRequestPdf]', error);
+            res.status(500).json({ error: 'Failed to generate Purchase Request PDF.' });
+        }
+    },
+
+    async downloadRISPdf(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await risExportService.exportByPurchaseRequestId(id);
+            const risPart = sanitizeFilenamePart(result.risNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const baseFilename = risPart ? `RIS-${risPart}` : `RIS-PR-${prPart}`;
+            const pdf = await pdfConversionService.convertXlsxBufferToPdf(
+                result.buffer,
+                baseFilename,
+                'ris',
+            );
+            sendPdf(res, pdf, `${baseFilename}.pdf`);
+        } catch (error: unknown) {
+            if (error instanceof RISExportError) {
+                if (error.code === 'PR_NOT_FOUND' || error.code === 'RIS_NOT_FOUND') {
+                    res.status(404).json({
+                        error: error.code === 'PR_NOT_FOUND'
+                            ? 'Purchase Request not found.'
+                            : 'RIS not found for this Purchase Request.',
+                    });
+                    return;
+                }
+                if (error.code !== 'RIS_TEMPLATE_INVALID') {
+                    const status = error.code.endsWith('_REQUIRED') ? 400 : 422;
+                    res.status(status).json({ error: 'RIS data is not valid for PDF export.' });
+                    return;
+                }
+            }
+            if (sendPdfConversionError(error, res)) return;
+
+            console.error('[prController.downloadRISPdf]', error);
+            res.status(500).json({ error: 'Failed to generate RIS PDF.' });
+        }
+    },
+
+    async downloadIARPdf(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await iarExportService.exportByPurchaseRequestId(id);
+            const iarPart = sanitizeFilenamePart(result.iarNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const baseFilename = iarPart ? `IAR-${iarPart}` : `IAR-PR-${prPart}`;
+            const pdf = await pdfConversionService.convertXlsxBufferToPdf(
+                result.buffer,
+                baseFilename,
+                'iar',
+            );
+            sendPdf(res, pdf, `${baseFilename}.pdf`);
+        } catch (error: unknown) {
+            if (error instanceof IARExportError) {
+                if (error.code === 'PR_NOT_FOUND' || error.code === 'IAR_NOT_FOUND') {
+                    res.status(404).json({
+                        error: error.code === 'PR_NOT_FOUND'
+                            ? 'Purchase Request not found.'
+                            : 'IAR not found for this Purchase Request.',
+                    });
+                    return;
+                }
+                if (error.code !== 'IAR_TEMPLATE_INVALID') {
+                    const status = error.code.endsWith('_REQUIRED') ? 400 : 422;
+                    res.status(status).json({ error: 'IAR data is not valid for PDF export.' });
+                    return;
+                }
+            }
+            if (sendPdfConversionError(error, res)) return;
+
+            console.error('[prController.downloadIARPdf]', error);
+            res.status(500).json({ error: 'Failed to generate IAR PDF.' });
+        }
+    },
+
+    async downloadPCVPdf(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await pcvExportService.exportByPurchaseRequestId(id);
+            const controlPart = sanitizeFilenamePart(result.controlNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const baseFilename = controlPart ? `PCV-${controlPart}` : `PCV-PR-${prPart}`;
+            const pdf = await pdfConversionService.convertXlsxBufferToPdf(
+                result.buffer,
+                baseFilename,
+                'pcv',
+            );
+            sendPdf(res, pdf, `${baseFilename}.pdf`);
+        } catch (error: unknown) {
+            if (error instanceof PCVExportError) {
+                if (error.code === 'PR_NOT_FOUND' || error.code === 'PCV_NOT_FOUND') {
+                    res.status(404).json({
+                        error: error.code === 'PR_NOT_FOUND'
+                            ? 'Purchase Request not found.'
+                            : 'PCV not found for this Purchase Request.',
+                    });
+                    return;
+                }
+                if (error.code !== 'PCV_TEMPLATE_INVALID') {
+                    const status = error.code.endsWith('_REQUIRED') ? 400 : 422;
+                    res.status(status).json({ error: 'PCV data is not valid for PDF export.' });
+                    return;
+                }
+            }
+            if (sendPdfConversionError(error, res)) return;
+
+            console.error('[prController.downloadPCVPdf]', error);
+            res.status(500).json({ error: 'Failed to generate PCV PDF.' });
+        }
+    },
 
     async downloadPCVXlsx(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);

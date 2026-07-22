@@ -3,6 +3,7 @@ import { prService } from '../services/pr.service';
 import { IARExportError, iarExportService } from '../services/iar-export.service';
 import { PRExportError, prExportService } from '../services/pr-export.service';
 import { RISExportError, risExportService } from '../services/ris-export.service';
+import { PCVExportError, pcvExportService } from '../services/pcv-export.service';
 
 const XLSX_CONTENT_TYPE =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -20,6 +21,59 @@ function sanitizeFilenamePart(value: string): string {
 }
 
 export const prController = {
+
+    async downloadPCVXlsx(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await pcvExportService.exportByPurchaseRequestId(id);
+            const controlPart = sanitizeFilenamePart(result.controlNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const filename = controlPart
+                ? `PCV-${controlPart}.xlsx`
+                : `PCV-PR-${prPart}.xlsx`;
+
+            res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="${filename}"`,
+            );
+            res.status(200).send(result.buffer);
+        } catch (error: unknown) {
+            if (error instanceof PCVExportError) {
+                switch (error.code) {
+                    case 'PR_NOT_FOUND':
+                        res.status(404).json({ error: 'Purchase Request not found.' });
+                        return;
+                    case 'PCV_NOT_FOUND':
+                        res.status(404).json({ error: 'PCV not found for this Purchase Request.' });
+                        return;
+                    case 'PCV_CONTROL_NUMBER_REQUIRED':
+                        res.status(400).json({ error: 'PCV control number is required for export.' });
+                        return;
+                    case 'PCV_AMOUNT_INVALID':
+                        res.status(422).json({ error: 'PCV amount is missing or invalid.' });
+                        return;
+                    case 'PCV_TOTAL_AMOUNT_GRANTED_INVALID':
+                        res.status(422).json({ error: 'PCV total amount granted is invalid.' });
+                        return;
+                    case 'PCV_TOTAL_AMOUNT_PAID_INVALID':
+                        res.status(422).json({ error: 'PCV total amount paid is invalid.' });
+                        return;
+                    case 'PCV_AMOUNT_REFUNDED_INVALID':
+                        res.status(422).json({ error: 'PCV amount refunded or reimbursed is invalid.' });
+                        return;
+                }
+            }
+
+            console.error('[prController.downloadPCVXlsx]', error);
+            res.status(500).json({ error: 'Failed to generate PCV workbook.' });
+        }
+    },
 
     async downloadRISXlsx(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);

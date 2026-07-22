@@ -18,6 +18,7 @@ router.post('/',   prController.create);
 router.get('/:id/ris.xlsx', prController.downloadRISXlsx);
 router.get('/:id/pr.xlsx', prController.downloadPurchaseRequestXlsx);
 router.get('/:id/iar.xlsx', prController.downloadIARXlsx);
+router.get('/:id/pcv.xlsx', prController.downloadPCVXlsx);
 router.get('/:id', prController.getById);
 router.put('/:id', prController.update);
 router.delete('/:id', prController.remove);

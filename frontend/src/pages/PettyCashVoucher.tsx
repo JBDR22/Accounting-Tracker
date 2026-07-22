@@ -1,15 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Printer, Search } from 'lucide-react';
-import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import { Download, Save, Printer, Search } from 'lucide-react';
+import { downloadPCVXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, PCVData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
 import PCVPrint from './print/PCVPrint';
 
+function sanitizeFilenamePart(value: string): string {
+  return Array.from(value.trim(), (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code > 126 ? '-' : character;
+  })
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/[. ]+$/g, '')
+    .replace(/-+/g, '-');
+}
+
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [printing, setPrinting] = useState<boolean>(false);
+  const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -98,12 +110,49 @@ export default function PettyCashVoucher() {
     }
   };
 
+  const handleDownloadXlsx = async () => {
+    if (!selectedPR?.pcv || downloadingXlsx) return;
+
+    setDownloadingXlsx(true);
+    let objectUrl: string | null = null;
+
+    try {
+      const blob = await downloadPCVXlsx(selectedPR.id);
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const controlPart = sanitizeFilenamePart(selectedPR.pcv.controlNumber);
+      const prPart = sanitizeFilenamePart(selectedPR.prNumber);
+
+      link.href = objectUrl;
+      link.download = controlPart
+        ? `PCV-${controlPart}.xlsx`
+        : `PCV-PR-${prPart || selectedPR.id}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error: any) {
+      notify.error(error.message || 'Failed to download PCV XLSX.');
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setDownloadingXlsx(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <h2 className="text-2xl font-bold text-[#0F2D52]">Petty Cash Voucher</h2>
         {selectedPR && (
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadXlsx}
+              disabled={!selectedPR?.pcv || downloadingXlsx}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              <Download className="w-4 h-4" />
+              <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
+            </button>
             <button 
               type="button" 
               onClick={() => setPrinting(true)} 

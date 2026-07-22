@@ -1,7 +1,68 @@
 import { Request, Response } from 'express';
 import { prService } from '../services/pr.service';
+import { IARExportError, iarExportService } from '../services/iar-export.service';
+
+const XLSX_CONTENT_TYPE =
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function sanitizeFilenamePart(value: string): string {
+    return Array.from(value.trim(), (character) => {
+        const code = character.charCodeAt(0);
+        return code <= 31 || code > 126 ? '-' : character;
+    })
+        .join('')
+        .replace(/[<>:"/\\|?*]/g, '-')
+        .replace(/[. ]+$/g, '')
+        .replace(/-+/g, '-')
+        .slice(0, 100);
+}
 
 export const prController = {
+
+    async downloadIARXlsx(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await iarExportService.exportByPurchaseRequestId(id);
+            const iarPart = sanitizeFilenamePart(result.iarNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const filename = iarPart ? `IAR-${iarPart}.xlsx` : `IAR-PR-${prPart}.xlsx`;
+
+            res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="${filename}"`,
+            );
+            res.status(200).send(result.buffer);
+        } catch (error: unknown) {
+            if (error instanceof IARExportError) {
+                switch (error.code) {
+                    case 'PR_NOT_FOUND':
+                        res.status(404).json({ error: 'Purchase Request not found.' });
+                        return;
+                    case 'IAR_NOT_FOUND':
+                        res.status(404).json({ error: 'IAR not found for this Purchase Request.' });
+                        return;
+                    case 'IAR_NUMBER_REQUIRED':
+                        res.status(400).json({ error: 'IAR number is required.' });
+                        return;
+                    case 'IAR_ITEM_LIMIT_EXCEEDED':
+                        res.status(422).json({ error: 'IAR export supports no more than 21 items.' });
+                        return;
+                    case 'IAR_ITEM_QUANTITY_INVALID':
+                        res.status(422).json({ error: 'An IAR item has an invalid quantity.' });
+                        return;
+                }
+            }
+
+            console.error('[prController.downloadIARXlsx]', error);
+            res.status(500).json({ error: 'Failed to generate IAR workbook.' });
+        }
+    },
 
     async getAll(req: Request, res: Response): Promise<void> {
         try {

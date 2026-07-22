@@ -1,11 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Eye, Edit, Trash2, Printer, Database } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Printer, Database, Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PRModal from '../components/purchase-request/PRModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';
 import PurchaseRequestPrint from './print/PurchaseRequestPrint';
 import type { PurchaseRequest as PRType } from '../types';
-import { getPurchaseRequests, deletePurchaseRequest } from '../services/purchaseRequestService';
+import {
+  getPurchaseRequests,
+  deletePurchaseRequest,
+  downloadPurchaseRequestXlsx,
+} from '../services/purchaseRequestService';
+
+function sanitizeFilenamePart(value: string): string {
+  return Array.from(value.trim(), (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code > 126 ? '-' : character;
+  })
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/[. ]+$/g, '')
+    .replace(/-+/g, '-')
+    .slice(0, 100);
+}
 
 export default function PurchaseRequest() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -15,6 +31,7 @@ export default function PurchaseRequest() {
   const [purchaseRequests, setPurchaseRequests] = useState<PRType[]>([]);
   const [prToDelete, setPrToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [downloadingPRId, setDownloadingPRId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -44,6 +61,31 @@ export default function PurchaseRequest() {
     } finally {
       setIsDeleting(false);
       setPrToDelete(null);
+    }
+  };
+
+  const downloadXlsx = async (pr: PRType) => {
+    if (downloadingPRId) return;
+    setDownloadingPRId(pr.id);
+
+    try {
+      const blob = await downloadPurchaseRequestXlsx(pr.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const prPart = sanitizeFilenamePart(pr.prNumber);
+
+      link.href = url;
+      link.download = prPart ? `PR-${prPart}.xlsx` : `Purchase-Request-${pr.id}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Purchase Request XLSX downloaded.');
+    } catch (error: unknown) {
+      console.error('Failed to download Purchase Request XLSX:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to download Purchase Request XLSX.');
+    } finally {
+      setDownloadingPRId(null);
     }
   };
 
@@ -123,6 +165,17 @@ export default function PurchaseRequest() {
                     </button>
                     <button onClick={() => setPrintingPR(pr)} className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors" title="Print">
                       <Printer className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => downloadXlsx(pr)}
+                      disabled={downloadingPRId !== null}
+                      className="p-2 text-[#0F2D52] hover:bg-[#F4C542]/20 hover:text-[#0F2D52] rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={downloadingPRId === pr.id ? 'Downloading XLSX...' : 'Download XLSX'}
+                      aria-label={downloadingPRId === pr.id ? 'Downloading Purchase Request XLSX' : 'Download Purchase Request XLSX'}
+                    >
+                      {downloadingPRId === pr.id
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : <Download className="w-4 h-4" />}
                     </button>
                     <button onClick={() => setPrToDelete(pr.id)} className="p-2 text-[#C62828] hover:bg-red-50 rounded transition-colors" title="Delete">
                       <Trash2 className="w-4 h-4" />

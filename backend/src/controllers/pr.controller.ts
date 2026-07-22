@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prService } from '../services/pr.service';
 import { IARExportError, iarExportService } from '../services/iar-export.service';
+import { PRExportError, prExportService } from '../services/pr-export.service';
 
 const XLSX_CONTENT_TYPE =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -18,6 +19,79 @@ function sanitizeFilenamePart(value: string): string {
 }
 
 export const prController = {
+
+    async downloadPurchaseRequestXlsx(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await prExportService.exportByPurchaseRequestId(id);
+            const prPart = sanitizeFilenamePart(result.prNumber);
+            const filename = prPart
+                ? `PR-${prPart}.xlsx`
+                : `Purchase-Request-${id}.xlsx`;
+
+            res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="${filename}"`,
+            );
+            res.status(200).send(result.buffer);
+        } catch (error: unknown) {
+            if (error instanceof PRExportError) {
+                switch (error.code) {
+                    case 'PR_NOT_FOUND':
+                        res.status(404).json({ error: 'Purchase Request not found.' });
+                        return;
+                    case 'PR_NUMBER_REQUIRED':
+                        res.status(400).json({ error: 'PR number is required for export.' });
+                        return;
+                    case 'PR_DATE_REQUIRED':
+                        res.status(400).json({ error: 'PR date is required for export.' });
+                        return;
+                    case 'PR_DIVISION_REQUIRED':
+                        res.status(400).json({ error: 'Division is required for export.' });
+                        return;
+                    case 'PR_OFFICE_REQUIRED':
+                        res.status(400).json({ error: 'Office is required for export.' });
+                        return;
+                    case 'PR_PURPOSE_REQUIRED':
+                        res.status(400).json({ error: 'Purpose is required for export.' });
+                        return;
+                    case 'PR_REQUESTOR_REQUIRED':
+                        res.status(400).json({ error: 'Requestor is required for export.' });
+                        return;
+                    case 'PR_ITEMS_REQUIRED':
+                        res.status(400).json({ error: 'At least one Purchase Request item is required for export.' });
+                        return;
+                    case 'PR_DATE_INVALID':
+                        res.status(422).json({ error: 'PR date is invalid.' });
+                        return;
+                    case 'PR_ITEM_LIMIT_EXCEEDED':
+                        res.status(422).json({ error: 'Purchase Request export supports no more than 22 items.' });
+                        return;
+                    case 'PR_ITEM_QUANTITY_INVALID':
+                        res.status(422).json({ error: 'A Purchase Request item has an invalid quantity.' });
+                        return;
+                    case 'PR_ITEM_UNIT_COST_INVALID':
+                        res.status(422).json({ error: 'A Purchase Request item has an invalid unit cost.' });
+                        return;
+                    case 'PR_ITEM_TOTAL_COST_INVALID':
+                        res.status(422).json({ error: 'A Purchase Request item has an invalid total cost.' });
+                        return;
+                    case 'PR_GRAND_TOTAL_INVALID':
+                        res.status(422).json({ error: 'The Purchase Request grand total is invalid.' });
+                        return;
+                }
+            }
+
+            console.error('[prController.downloadPurchaseRequestXlsx]', error);
+            res.status(500).json({ error: 'Failed to generate Purchase Request workbook.' });
+        }
+    },
 
     async downloadIARXlsx(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);

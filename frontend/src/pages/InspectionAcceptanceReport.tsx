@@ -4,7 +4,11 @@ import { downloadIARPdf, downloadIARXlsx, getPurchaseRequests, updatePurchaseReq
 import type { PurchaseRequest, IARData, IARItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
-import IARPrint from './print/IARPrint';
+import {
+  downloadBlobAsFile,
+  openPdfPreviewWindow,
+  showPdfBlobInPreview,
+} from '../utils/blob';
 
 function sanitizeFilenamePart(value: string): string {
   return Array.from(value.trim(), (character) =>
@@ -20,7 +24,7 @@ function sanitizeFilenamePart(value: string): string {
 export default function InspectionAcceptanceReport() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
-  const [printing, setPrinting] = useState<boolean>(false);
+  const [printingPdf, setPrintingPdf] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
@@ -129,16 +133,12 @@ export default function InspectionAcceptanceReport() {
       const blob = await downloadIARXlsx(selectedPR.id);
       const safeIarNumber = sanitizeFilenamePart(selectedPR.iar.iarNumber);
       const safePrNumber = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = safeIarNumber
-        ? `IAR-${safeIarNumber}.xlsx`
-        : `IAR-PR-${safePrNumber}.xlsx`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadBlobAsFile(
+        blob,
+        safeIarNumber
+          ? `IAR-${safeIarNumber}.xlsx`
+          : `IAR-PR-${safePrNumber}.xlsx`,
+      );
       notify.success('IAR workbook downloaded successfully!');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to download IAR workbook.';
@@ -149,30 +149,49 @@ export default function InspectionAcceptanceReport() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!selectedPR?.iar || downloadingPdf) return;
+    if (!selectedPR?.iar || downloadingPdf || printingPdf) return;
 
     setDownloadingPdf(true);
-    let objectUrl: string | null = null;
     try {
       const blob = await downloadIARPdf(selectedPR.id);
       const safeIarNumber = sanitizeFilenamePart(selectedPR.iar.iarNumber);
       const safePrNumber = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
-      objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = safeIarNumber
-        ? `IAR-${safeIarNumber}.pdf`
-        : `IAR-PR-${safePrNumber}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
+      downloadBlobAsFile(
+        blob,
+        safeIarNumber
+          ? `IAR-${safeIarNumber}.pdf`
+          : `IAR-PR-${safePrNumber}.pdf`,
+      );
       notify.success('IAR PDF downloaded successfully!');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to download IAR PDF.';
       notify.error(message);
     } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
       setDownloadingPdf(false);
+    }
+  };
+
+  const handlePrintOfficialPdf = async () => {
+    if (!selectedPR?.iar || printingPdf || downloadingPdf) return;
+
+    const previewWindow = openPdfPreviewWindow();
+    if (!previewWindow) {
+      notify.error('Allow pop-ups to open the official PDF for printing.');
+      return;
+    }
+
+    setPrintingPdf(true);
+    try {
+      const blob = await downloadIARPdf(selectedPR.id);
+      if (!showPdfBlobInPreview(previewWindow, blob)) {
+        throw new Error('The PDF preview window was closed before the document opened.');
+      }
+      notify.success('Official IAR PDF opened for printing.');
+    } catch (error: unknown) {
+      previewWindow.close();
+      notify.error(error instanceof Error ? error.message : 'Failed to open IAR PDF.');
+    } finally {
+      setPrintingPdf(false);
     }
   };
 
@@ -184,32 +203,36 @@ export default function InspectionAcceptanceReport() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={handleDownloadXlsx}
-              disabled={!selectedPR?.iar || downloading}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              <Download className="w-4 h-4" />
-              <span>{downloading ? 'Downloading...' : 'Download XLSX'}</span>
-            </button>
-            <button
-              type="button"
               onClick={handleDownloadPdf}
-              disabled={!selectedPR?.iar || downloadingPdf}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+              disabled={!selectedPR?.iar || downloadingPdf || printingPdf}
+              className="flex items-center space-x-2 bg-[#F4C542] border border-[#F4C542] hover:bg-[#0F2D52] hover:border-[#0F2D52] text-[#0F2D52] hover:text-white font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {downloadingPdf
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
-            <button 
-              type="button" 
-              onClick={() => setPrinting(true)} 
-              disabled={!selectedPR?.iar}
+            <button
+              type="button"
+              onClick={handlePrintOfficialPdf}
+              disabled={!selectedPR?.iar || printingPdf || downloadingPdf}
               className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
             >
-              <Printer className="w-4 h-4" />
-              <span>Print</span>
+              {printingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Printer className="w-4 h-4" />}
+              <span>{printingPdf ? 'Opening PDF...' : 'Print Official PDF'}</span>
+            </button>
+            <button 
+              type="button" 
+              onClick={handleDownloadXlsx}
+              disabled={!selectedPR?.iar || downloading}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloading
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloading ? 'Downloading...' : 'Download XLSX'}</span>
             </button>
             <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
@@ -406,9 +429,6 @@ export default function InspectionAcceptanceReport() {
         </div>
       )}
 
-      {printing && selectedPR?.iar && (
-        <IARPrint transaction={selectedPR} onClose={() => setPrinting(false)} />
-      )}
     </div>
   );
 }

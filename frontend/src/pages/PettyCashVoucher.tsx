@@ -4,7 +4,11 @@ import { downloadPCVPdf, downloadPCVXlsx, getPurchaseRequests, updatePurchaseReq
 import type { PurchaseRequest, PCVData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
-import PCVPrint from './print/PCVPrint';
+import {
+  downloadBlobAsFile,
+  openPdfPreviewWindow,
+  showPdfBlobInPreview,
+} from '../utils/blob';
 
 function sanitizeFilenamePart(value: string): string {
   return Array.from(value.trim(), (character) => {
@@ -20,7 +24,7 @@ function sanitizeFilenamePart(value: string): string {
 export default function PettyCashVoucher() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
-  const [printing, setPrinting] = useState<boolean>(false);
+  const [printingPdf, setPrintingPdf] = useState<boolean>(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
   const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
@@ -115,56 +119,68 @@ export default function PettyCashVoucher() {
     if (!selectedPR?.pcv || downloadingXlsx) return;
 
     setDownloadingXlsx(true);
-    let objectUrl: string | null = null;
 
     try {
       const blob = await downloadPCVXlsx(selectedPR.id);
-      objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const controlPart = sanitizeFilenamePart(selectedPR.pcv.controlNumber);
       const prPart = sanitizeFilenamePart(selectedPR.prNumber);
-
-      link.href = objectUrl;
-      link.download = controlPart
-        ? `PCV-${controlPart}.xlsx`
-        : `PCV-PR-${prPart || selectedPR.id}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      downloadBlobAsFile(
+        blob,
+        controlPart
+          ? `PCV-${controlPart}.xlsx`
+          : `PCV-PR-${prPart || selectedPR.id}.xlsx`,
+      );
     } catch (error: any) {
       notify.error(error.message || 'Failed to download PCV XLSX.');
     } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
       setDownloadingXlsx(false);
     }
   };
 
   const handleDownloadPdf = async () => {
-    if (!selectedPR?.pcv || downloadingPdf) return;
+    if (!selectedPR?.pcv || downloadingPdf || printingPdf) return;
 
     setDownloadingPdf(true);
-    let objectUrl: string | null = null;
 
     try {
       const blob = await downloadPCVPdf(selectedPR.id);
-      objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const controlPart = sanitizeFilenamePart(selectedPR.pcv.controlNumber);
       const prPart = sanitizeFilenamePart(selectedPR.prNumber);
-
-      link.href = objectUrl;
-      link.download = controlPart
-        ? `PCV-${controlPart}.pdf`
-        : `PCV-PR-${prPart || selectedPR.id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      downloadBlobAsFile(
+        blob,
+        controlPart
+          ? `PCV-${controlPart}.pdf`
+          : `PCV-PR-${prPart || selectedPR.id}.pdf`,
+      );
       notify.success('PCV PDF downloaded successfully!');
     } catch (error: unknown) {
       notify.error(error instanceof Error ? error.message : 'Failed to download PCV PDF.');
     } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
       setDownloadingPdf(false);
+    }
+  };
+
+  const handlePrintOfficialPdf = async () => {
+    if (!selectedPR?.pcv || printingPdf || downloadingPdf) return;
+
+    const previewWindow = openPdfPreviewWindow();
+    if (!previewWindow) {
+      notify.error('Allow pop-ups to open the official PDF for printing.');
+      return;
+    }
+
+    setPrintingPdf(true);
+    try {
+      const blob = await downloadPCVPdf(selectedPR.id);
+      if (!showPdfBlobInPreview(previewWindow, blob)) {
+        throw new Error('The PDF preview window was closed before the document opened.');
+      }
+      notify.success('Official PCV PDF opened for printing.');
+    } catch (error: unknown) {
+      previewWindow.close();
+      notify.error(error instanceof Error ? error.message : 'Failed to open PCV PDF.');
+    } finally {
+      setPrintingPdf(false);
     }
   };
 
@@ -176,32 +192,36 @@ export default function PettyCashVoucher() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={handleDownloadXlsx}
-              disabled={!selectedPR?.pcv || downloadingXlsx}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              <Download className="w-4 h-4" />
-              <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
-            </button>
-            <button
-              type="button"
               onClick={handleDownloadPdf}
-              disabled={!selectedPR?.pcv || downloadingPdf}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+              disabled={!selectedPR?.pcv || downloadingPdf || printingPdf}
+              className="flex items-center space-x-2 bg-[#F4C542] border border-[#F4C542] hover:bg-[#0F2D52] hover:border-[#0F2D52] text-[#0F2D52] hover:text-white font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {downloadingPdf
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
             </button>
-            <button 
-              type="button" 
-              onClick={() => setPrinting(true)} 
-              disabled={!selectedPR?.pcv}
+            <button
+              type="button"
+              onClick={handlePrintOfficialPdf}
+              disabled={!selectedPR?.pcv || printingPdf || downloadingPdf}
               className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
             >
-              <Printer className="w-4 h-4" />
-              <span>Print</span>
+              {printingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Printer className="w-4 h-4" />}
+              <span>{printingPdf ? 'Opening PDF...' : 'Print Official PDF'}</span>
+            </button>
+            <button 
+              type="button" 
+              onClick={handleDownloadXlsx}
+              disabled={!selectedPR?.pcv || downloadingXlsx}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloadingXlsx
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
             </button>
             <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
@@ -391,9 +411,6 @@ export default function PettyCashVoucher() {
         </div>
       )}
 
-      {printing && selectedPR?.pcv && (
-        <PCVPrint transaction={selectedPR} onClose={() => setPrinting(false)} />
-      )}
     </div>
   );
 }

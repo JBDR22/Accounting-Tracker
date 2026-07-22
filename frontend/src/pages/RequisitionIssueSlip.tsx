@@ -9,7 +9,11 @@ import {
 import type { PurchaseRequest, RISData, RISItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
-import RISPrint from './print/RISPrint';
+import {
+  downloadBlobAsFile,
+  openPdfPreviewWindow,
+  showPdfBlobInPreview,
+} from '../utils/blob';
 
 function sanitizeFilenamePart(value: string): string {
   return Array.from(value.trim(), (character) => {
@@ -26,7 +30,7 @@ function sanitizeFilenamePart(value: string): string {
 export default function RequisitionIssueSlip() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
-  const [printing, setPrinting] = useState<boolean>(false);
+  const [printingPdf, setPrintingPdf] = useState<boolean>(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
   const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
@@ -130,17 +134,12 @@ export default function RequisitionIssueSlip() {
 
     try {
       const blob = await downloadRISXlsx(selectedPR.id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const risPart = sanitizeFilenamePart(selectedPR.ris.risNumber);
       const prPart = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
-
-      link.href = url;
-      link.download = risPart ? `RIS-${risPart}.xlsx` : `RIS-PR-${prPart}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlobAsFile(
+        blob,
+        risPart ? `RIS-${risPart}.xlsx` : `RIS-PR-${prPart}.xlsx`,
+      );
       notify.success('RIS XLSX downloaded successfully!');
     } catch (error: unknown) {
       notify.error(error instanceof Error ? error.message : 'Failed to download RIS XLSX.');
@@ -150,28 +149,46 @@ export default function RequisitionIssueSlip() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!selectedPR?.ris || downloadingPdf) return;
+    if (!selectedPR?.ris || downloadingPdf || printingPdf) return;
     setDownloadingPdf(true);
-    let objectUrl: string | null = null;
 
     try {
       const blob = await downloadRISPdf(selectedPR.id);
-      objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const risPart = sanitizeFilenamePart(selectedPR.ris.risNumber);
       const prPart = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
-
-      link.href = objectUrl;
-      link.download = risPart ? `RIS-${risPart}.pdf` : `RIS-PR-${prPart}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      downloadBlobAsFile(
+        blob,
+        risPart ? `RIS-${risPart}.pdf` : `RIS-PR-${prPart}.pdf`,
+      );
       notify.success('RIS PDF downloaded successfully!');
     } catch (error: unknown) {
       notify.error(error instanceof Error ? error.message : 'Failed to download RIS PDF.');
     } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
       setDownloadingPdf(false);
+    }
+  };
+
+  const handlePrintOfficialPdf = async () => {
+    if (!selectedPR?.ris || printingPdf || downloadingPdf) return;
+
+    const previewWindow = openPdfPreviewWindow();
+    if (!previewWindow) {
+      notify.error('Allow pop-ups to open the official PDF for printing.');
+      return;
+    }
+
+    setPrintingPdf(true);
+    try {
+      const blob = await downloadRISPdf(selectedPR.id);
+      if (!showPdfBlobInPreview(previewWindow, blob)) {
+        throw new Error('The PDF preview window was closed before the document opened.');
+      }
+      notify.success('Official RIS PDF opened for printing.');
+    } catch (error: unknown) {
+      previewWindow.close();
+      notify.error(error instanceof Error ? error.message : 'Failed to open RIS PDF.');
+    } finally {
+      setPrintingPdf(false);
     }
   };
 
@@ -183,6 +200,28 @@ export default function RequisitionIssueSlip() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={handleDownloadPdf}
+              disabled={!selectedPR?.ris || downloadingPdf || printingPdf}
+              className="flex items-center space-x-2 bg-[#F4C542] border border-[#F4C542] hover:bg-[#0F2D52] hover:border-[#0F2D52] text-[#0F2D52] hover:text-white font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {downloadingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintOfficialPdf}
+              disabled={!selectedPR?.ris || printingPdf || downloadingPdf}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {printingPdf
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Printer className="w-4 h-4" />}
+              <span>{printingPdf ? 'Opening PDF...' : 'Print Official PDF'}</span>
+            </button>
+            <button 
+              type="button"
               onClick={handleDownloadXlsx}
               disabled={!selectedPR?.ris || downloadingXlsx}
               className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
@@ -191,26 +230,6 @@ export default function RequisitionIssueSlip() {
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={!selectedPR?.ris || downloadingPdf}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              {downloadingPdf
-                ? <Loader2 className="w-4 h-4 animate-spin" />
-                : <Download className="w-4 h-4" />}
-              <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
-            </button>
-            <button 
-              type="button"
-              onClick={() => setPrinting(true)} 
-              disabled={!selectedPR?.ris}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              <Printer className="w-4 h-4" />
-              <span>Print</span>
             </button>
             <button onClick={handleSave} className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all duration-300 shadow-sm">
               <Save className="w-4 h-4" />
@@ -452,9 +471,6 @@ export default function RequisitionIssueSlip() {
         </div>
       )}
       
-      {printing && selectedPR?.ris && (
-        <RISPrint transaction={selectedPR} onClose={() => setPrinting(false)} />
-      )}
     </div>
   );
 }

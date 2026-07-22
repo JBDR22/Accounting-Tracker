@@ -27,26 +27,47 @@ import {
 
 const COLORS = ['#0F2D52', '#F4C542', '#333333', '#C62828', '#16A34A', '#9333EA'];
 
+interface CalendarDateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function parsePRCalendarDate(dateStr: string | null | undefined): CalendarDateParts | null {
+  const match = dateStr
+    ?.trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+  if (!match) return null;
+
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const valid =
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+
+  return valid ? { year, month, day } : null;
+}
+
+function formatPeso(value: number): string {
+  return `\u20b1${value.toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 /**
  * Format a YYYY-MM-DD (or ISO timestamp) as "DD MMM YYYY" using UTC, avoiding
  * timezone shifts. Returns '' for invalid or missing values.
  */
 function formatPRDate(dateStr: string | null | undefined): string {
-  const match = dateStr
-    ?.trim()
-    .match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
-  if (!match) return '';
-  const [, yearText, monthText, dayText] = match;
-  const year  = Number(yearText);
-  const month = Number(monthText);
-  const day   = Number(dayText);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  const valid =
-    d.getUTCFullYear() === year &&
-    d.getUTCMonth()    === month - 1 &&
-    d.getUTCDate()     === day;
-  if (!valid) return '';
-  return d.toLocaleDateString('en-PH', {
+  const parsed = parsePRCalendarDate(dateStr);
+  if (!parsed) return '';
+
+  return new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).toLocaleDateString('en-PH', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
 }
@@ -96,48 +117,46 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
       const v = Number(pr.amount);
       return acc + (Number.isFinite(v) ? v : 0);
     }, 0);
-    const totalAmount = '\u20b1' + sum.toLocaleString('en-PH', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+    const totalAmount = formatPeso(sum);
     return { totalPRs, withRIS, completedCount, totalAmount };
   }, [purchaseRequests]);
 
-  // --- Chart data: PRs grouped by calendar month (last 6 months with data) ---
-  // Uses pr.date ("YYYY-MM-DD" from backend). Full date validation via regex + UTC
-  // cross-check rejects impossible dates (e.g. Feb 30) and malformed strings.
-  // Each PR is counted exactly once. Months sorted chronologically.
+  // --- Chart data: PRs and RIS counts for the current six-month calendar window ---
+  // Every month is initialized to zero so a single active month remains readable.
   const byMonth = useMemo(() => {
-    const map = new Map<string, { yearText: string; monthText: string; count: number }>();
-    const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, index) => {
+      const offset = index - 5;
+      const date = new Date(Date.UTC(now.getFullYear(), now.getMonth() + offset, 1));
+      const year = date.getUTCFullYear();
+      const month = date.getUTCMonth() + 1;
+
+      return {
+        key: `${year}-${String(month).padStart(2, '0')}`,
+        name: date.toLocaleDateString('en-PH', {
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }),
+        purchaseRequests: 0,
+        withRIS: 0,
+      };
+    });
+    const byKey = new Map(months.map((month) => [month.key, month]));
+
     for (const pr of purchaseRequests) {
-      const match = pr.date
-        ?.trim()
-        .match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
-      if (!match) continue;
-      const [, yearText, monthText, dayText] = match;
-      const year  = Number(yearText);
-      const month = Number(monthText);
-      const day   = Number(dayText);
-      const d = new Date(Date.UTC(year, month - 1, day));
-      const valid =
-        d.getUTCFullYear() === year &&
-        d.getUTCMonth()    === month - 1 &&
-        d.getUTCDate()     === day;
-      if (!valid) continue;
-      const key = `${yearText}-${monthText}`;
-      if (!map.has(key)) {
-        map.set(key, { yearText, monthText, count: 0 });
-      }
-      map.get(key)!.count++;
+      const parsed = parsePRCalendarDate(pr.date);
+      if (!parsed) continue;
+
+      const key = `${parsed.year}-${String(parsed.month).padStart(2, '0')}`;
+      const month = byKey.get(key);
+      if (!month) continue;
+
+      month.purchaseRequests += 1;
+      if (pr.ris != null) month.withRIS += 1;
     }
-    return Array.from(map.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-6)
-      .map(([, { yearText, monthText, count }]) => ({
-        name: `${MONTH_NAMES[Number(monthText) - 1]} ${yearText}`,
-        pr: count,
-      }));
+
+    return months;
   }, [purchaseRequests]);
 
   // --- Chart data: PR amount grouped by division ---
@@ -148,12 +167,22 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
   const byDivision = useMemo(() => {
     const map = new Map<string, number>();
     for (const pr of purchaseRequests) {
-      const amt = Number(pr.amount);
-      if (!Number.isFinite(amt)) continue;
-      const key = pr.division.trim() || 'Unspecified';
-      map.set(key, (map.get(key) ?? 0) + amt);
+      const rawAmount: unknown = pr.amount;
+      if (rawAmount === null || rawAmount === undefined) continue;
+      if (typeof rawAmount !== 'number' && typeof rawAmount !== 'string') continue;
+      if (typeof rawAmount === 'string' && rawAmount.trim() === '') continue;
+
+      const amount = Number(rawAmount);
+      if (!Number.isFinite(amount)) continue;
+
+      const division = typeof pr.division === 'string' ? pr.division.trim() : '';
+      const key = division || 'Unspecified';
+      const nextTotal = (map.get(key) ?? 0) + amount;
+      if (Number.isFinite(nextTotal)) map.set(key, nextTotal);
     }
+
     return Array.from(map.entries())
+      .filter(([, value]) => value > 0)
       .sort(([, a], [, b]) => b - a)
       .map(([name, value]) => ({ name, value }));
   }, [purchaseRequests]);
@@ -195,7 +224,7 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
       .slice(0, 5);
   }, [purchaseRequests]);
 
-  const divisionGrandTotal = byDivision.reduce((sum, e) => sum + e.value, 0);
+  const hasDivisionAmount = byDivision.length > 0;
 
   if (loading) {
     return (
@@ -315,22 +344,19 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
           <div className="flex min-h-[320px] min-w-0 max-w-full flex-1 flex-col rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:min-h-[360px] sm:p-6">
             <h3 className="mb-4 break-words text-lg font-bold text-[#0F2D52] sm:mb-6">Purchase Requests by Month</h3>
             <div className="h-64 min-h-0 w-full min-w-0 flex-1 sm:h-72">
-              {byMonth.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center pt-8">No dated records to display.</p>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={byMonth} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} allowDecimals={false} />
-                    <Tooltip
-                      contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                    />
-                    <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                    <Line type="monotone" name="Purchase Requests" dataKey="pr" stroke="#0F2D52" strokeWidth={3} dot={{ r: 4, fill: '#0F2D52', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={byMonth} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} allowDecimals={false} domain={[0, 'auto']} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  />
+                  <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
+                  <Line type="monotone" name="Purchase Requests" dataKey="purchaseRequests" stroke="#0F2D52" strokeWidth={3} dot={{ r: 4, fill: '#0F2D52', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                  <Line type="monotone" name="With RIS" dataKey="withRIS" stroke="#F4C542" strokeWidth={3} dot={{ r: 4, fill: '#F4C542', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
@@ -391,8 +417,8 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
           <div className="flex min-w-0 max-w-full shrink-0 flex-col rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
             <h3 className="text-lg font-bold text-[#0F2D52] mb-2">Amount by Division</h3>
             <div className="h-72 min-h-[288px] w-full min-w-0 sm:h-80 xl:h-72">
-              {(byDivision.length === 0 || divisionGrandTotal === 0) ? (
-                <p className="text-sm text-gray-400 text-center pt-8">No division amounts to display.</p>
+              {(byDivision.length === 0 || !hasDivisionAmount) ? (
+                <p className="text-sm text-gray-400 text-center pt-8">No amount data available</p>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -402,7 +428,9 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
                       cy="50%"
                       innerRadius={60}
                       outerRadius={80}
-                      paddingAngle={5}
+                      paddingAngle={byDivision.length > 1 ? 2 : 0}
+                      cornerRadius={0}
+                      stroke={byDivision.length > 1 ? '#FFFFFF' : 'none'}
                       dataKey="value"
                     >
                       {byDivision.map((_entry, index) => (
@@ -410,7 +438,7 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value) => {
+                      formatter={(value, name) => {
                         const amount =
                           typeof value === 'number'
                             ? value
@@ -419,11 +447,8 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
                               : NaN;
 
                         return Number.isFinite(amount)
-                          ? `\u20b1${amount.toLocaleString('en-PH', {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}`
-                          : '';
+                          ? [formatPeso(amount), String(name)]
+                          : ['', String(name)];
                       }}
                       contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                     />

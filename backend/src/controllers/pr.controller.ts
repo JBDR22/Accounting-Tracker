@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prService } from '../services/pr.service';
 import { IARExportError, iarExportService } from '../services/iar-export.service';
 import { PRExportError, prExportService } from '../services/pr-export.service';
+import { RISExportError, risExportService } from '../services/ris-export.service';
 
 const XLSX_CONTENT_TYPE =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -19,6 +20,68 @@ function sanitizeFilenamePart(value: string): string {
 }
 
 export const prController = {
+
+    async downloadRISXlsx(req: Request, res: Response): Promise<void> {
+        const id = parseInt(String(req.params.id), 10);
+        if (isNaN(id)) {
+            res.status(400).json({ error: 'Invalid ID.' });
+            return;
+        }
+
+        try {
+            const result = await risExportService.exportByPurchaseRequestId(id);
+            const risPart = sanitizeFilenamePart(result.risNumber);
+            const prPart = sanitizeFilenamePart(result.prNumber) || String(id);
+            const filename = risPart
+                ? `RIS-${risPart}.xlsx`
+                : `RIS-PR-${prPart}.xlsx`;
+
+            res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
+            res.setHeader(
+                'Content-Disposition',
+                `attachment; filename="${filename}"`,
+            );
+            res.status(200).send(result.buffer);
+        } catch (error: unknown) {
+            if (error instanceof RISExportError) {
+                switch (error.code) {
+                    case 'PR_NOT_FOUND':
+                        res.status(404).json({ error: 'Purchase Request not found.' });
+                        return;
+                    case 'RIS_NOT_FOUND':
+                        res.status(404).json({ error: 'RIS not found for this Purchase Request.' });
+                        return;
+                    case 'RIS_NUMBER_REQUIRED':
+                        res.status(400).json({ error: 'RIS number is required for export.' });
+                        return;
+                    case 'RIS_DIVISION_REQUIRED':
+                        res.status(400).json({ error: 'Division is required for export.' });
+                        return;
+                    case 'RIS_OFFICE_REQUIRED':
+                        res.status(400).json({ error: 'Office is required for export.' });
+                        return;
+                    case 'RIS_PURPOSE_REQUIRED':
+                        res.status(400).json({ error: 'Purpose is required for export.' });
+                        return;
+                    case 'RIS_ITEMS_REQUIRED':
+                        res.status(400).json({ error: 'At least one RIS item is required for export.' });
+                        return;
+                    case 'RIS_ITEM_LIMIT_EXCEEDED':
+                        res.status(422).json({ error: 'RIS export supports no more than 20 items.' });
+                        return;
+                    case 'RIS_ITEM_QUANTITY_INVALID':
+                        res.status(422).json({ error: 'An RIS item has an invalid requested quantity.' });
+                        return;
+                    case 'RIS_ITEM_ISSUE_QUANTITY_INVALID':
+                        res.status(422).json({ error: 'An RIS item has an invalid issued quantity.' });
+                        return;
+                }
+            }
+
+            console.error('[prController.downloadRISXlsx]', error);
+            res.status(500).json({ error: 'Failed to generate RIS workbook.' });
+        }
+    },
 
     async downloadPurchaseRequestXlsx(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);

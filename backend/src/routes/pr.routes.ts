@@ -15,6 +15,7 @@ router.use(authMiddleware);
 
 router.get('/',    prController.getAll);
 router.post('/',   prController.create);
+router.get('/:id/ris.xlsx', prController.downloadRISXlsx);
 router.get('/:id/pr.xlsx', prController.downloadPurchaseRequestXlsx);
 router.get('/:id/iar.xlsx', prController.downloadIARXlsx);
 router.get('/:id', prController.getById);

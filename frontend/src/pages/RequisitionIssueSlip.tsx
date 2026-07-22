@@ -1,15 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Printer, Search } from 'lucide-react';
-import { getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
+import { Save, Printer, Search, Download, Loader2 } from 'lucide-react';
+import {
+  getPurchaseRequests,
+  updatePurchaseRequest,
+  downloadRISXlsx,
+} from '../services/purchaseRequestService';
 import type { PurchaseRequest, RISData, RISItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
 import RISPrint from './print/RISPrint';
 
+function sanitizeFilenamePart(value: string): string {
+  return Array.from(value.trim(), (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code > 126 ? '-' : character;
+  })
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/[. ]+$/g, '')
+    .replace(/-+/g, '-')
+    .slice(0, 100);
+}
+
 export default function RequisitionIssueSlip() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [printing, setPrinting] = useState<boolean>(false);
+  const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
 
   useEffect(() => {
     const loadPRs = async () => {
@@ -105,12 +122,48 @@ export default function RequisitionIssueSlip() {
     }
   };
 
+  const handleDownloadXlsx = async () => {
+    if (!selectedPR?.ris || downloadingXlsx) return;
+    setDownloadingXlsx(true);
+
+    try {
+      const blob = await downloadRISXlsx(selectedPR.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const risPart = sanitizeFilenamePart(selectedPR.ris.risNumber);
+      const prPart = sanitizeFilenamePart(selectedPR.prNumber) || selectedPR.id;
+
+      link.href = url;
+      link.download = risPart ? `RIS-${risPart}.xlsx` : `RIS-PR-${prPart}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      notify.success('RIS XLSX downloaded successfully!');
+    } catch (error: unknown) {
+      notify.error(error instanceof Error ? error.message : 'Failed to download RIS XLSX.');
+    } finally {
+      setDownloadingXlsx(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <h2 className="text-2xl font-bold text-[#0F2D52]">Requisition & Issue Slip</h2>
         {selectedPR && (
           <div className="flex space-x-2">
+            <button
+              type="button"
+              onClick={handleDownloadXlsx}
+              disabled={!selectedPR?.ris || downloadingXlsx}
+              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
+            >
+              {downloadingXlsx
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Download className="w-4 h-4" />}
+              <span>{downloadingXlsx ? 'Downloading...' : 'Download XLSX'}</span>
+            </button>
             <button 
               type="button"
               onClick={() => setPrinting(true)} 

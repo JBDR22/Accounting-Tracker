@@ -59,6 +59,20 @@ export const downloadIARXlsx = async (purchaseRequestId: string): Promise<Blob> 
     return response.blob();
 };
 
+export const downloadRISXlsx = async (purchaseRequestId: string): Promise<Blob> => {
+    const response = await fetch(
+        `${API_BASE}/purchase-requests/${encodeURIComponent(purchaseRequestId)}/ris.xlsx`,
+        { headers: getAuthHeader() },
+    );
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? `Request failed with status ${response.status}`);
+    }
+
+    return response.blob();
+};
+
 export const downloadPurchaseRequestXlsx = async (purchaseRequestId: string): Promise<Blob> => {
     const response = await fetch(
         `${API_BASE}/purchase-requests/${encodeURIComponent(purchaseRequestId)}/pr.xlsx`,

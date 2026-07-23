@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Printer, Search, Download, Loader2 } from 'lucide-react';
+import { Save, Search, Download, Loader2 } from 'lucide-react';
 import {
   getPurchaseRequests,
   updatePurchaseRequest,
@@ -9,11 +9,7 @@ import {
 import type { PurchaseRequest, RISData, RISItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
-import {
-  downloadBlobAsFile,
-  openPdfPreviewWindow,
-  showPdfBlobInPreview,
-} from '../utils/blob';
+import { downloadBlobAsFile } from '../utils/blob';
 
 function sanitizeFilenamePart(value: string): string {
   return Array.from(value.trim(), (character) => {
@@ -30,7 +26,6 @@ function sanitizeFilenamePart(value: string): string {
 export default function RequisitionIssueSlip() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
-  const [printingPdf, setPrintingPdf] = useState<boolean>(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState<boolean>(false);
   const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
@@ -149,7 +144,7 @@ export default function RequisitionIssueSlip() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!selectedPR?.ris || downloadingPdf || printingPdf) return;
+    if (!selectedPR?.ris || downloadingPdf) return;
     setDownloadingPdf(true);
 
     try {
@@ -168,30 +163,6 @@ export default function RequisitionIssueSlip() {
     }
   };
 
-  const handlePrintOfficialPdf = async () => {
-    if (!selectedPR?.ris || printingPdf || downloadingPdf) return;
-
-    const previewWindow = openPdfPreviewWindow();
-    if (!previewWindow) {
-      notify.error('Allow pop-ups to open the official PDF for printing.');
-      return;
-    }
-
-    setPrintingPdf(true);
-    try {
-      const blob = await downloadRISPdf(selectedPR.id);
-      if (!showPdfBlobInPreview(previewWindow, blob)) {
-        throw new Error('The PDF preview window was closed before the document opened.');
-      }
-      notify.success('Official RIS PDF opened for printing.');
-    } catch (error: unknown) {
-      previewWindow.close();
-      notify.error(error instanceof Error ? error.message : 'Failed to open RIS PDF.');
-    } finally {
-      setPrintingPdf(false);
-    }
-  };
-
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
@@ -201,24 +172,13 @@ export default function RequisitionIssueSlip() {
             <button
               type="button"
               onClick={handleDownloadPdf}
-              disabled={!selectedPR?.ris || downloadingPdf || printingPdf}
+              disabled={!selectedPR?.ris || downloadingPdf}
               className="flex items-center space-x-2 bg-[#F4C542] border border-[#F4C542] hover:bg-[#0F2D52] hover:border-[#0F2D52] text-[#0F2D52] hover:text-white font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {downloadingPdf
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrintOfficialPdf}
-              disabled={!selectedPR?.ris || printingPdf || downloadingPdf}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              {printingPdf
-                ? <Loader2 className="w-4 h-4 animate-spin" />
-                : <Printer className="w-4 h-4" />}
-              <span>{printingPdf ? 'Opening PDF...' : 'Print Official PDF'}</span>
             </button>
             <button 
               type="button"

@@ -1,14 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Loader2, Save, Printer, Search } from 'lucide-react';
+import { Download, Loader2, Save, Search } from 'lucide-react';
 import { downloadIARPdf, downloadIARXlsx, getPurchaseRequests, updatePurchaseRequest } from '../services/purchaseRequestService';
 import type { PurchaseRequest, IARData, IARItemData } from '../types';
 import { notify } from '../utils/notify';
 import PRSearchableSelect from '../components/common/PRSearchableSelect';
-import {
-  downloadBlobAsFile,
-  openPdfPreviewWindow,
-  showPdfBlobInPreview,
-} from '../utils/blob';
+import { downloadBlobAsFile } from '../utils/blob';
 
 function sanitizeFilenamePart(value: string): string {
   return Array.from(value.trim(), (character) =>
@@ -24,7 +20,6 @@ function sanitizeFilenamePart(value: string): string {
 export default function InspectionAcceptanceReport() {
   const [selectedPRId, setSelectedPRId] = useState<string>('');
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
-  const [printingPdf, setPrintingPdf] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
 
@@ -149,7 +144,7 @@ export default function InspectionAcceptanceReport() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!selectedPR?.iar || downloadingPdf || printingPdf) return;
+    if (!selectedPR?.iar || downloadingPdf) return;
 
     setDownloadingPdf(true);
     try {
@@ -171,30 +166,6 @@ export default function InspectionAcceptanceReport() {
     }
   };
 
-  const handlePrintOfficialPdf = async () => {
-    if (!selectedPR?.iar || printingPdf || downloadingPdf) return;
-
-    const previewWindow = openPdfPreviewWindow();
-    if (!previewWindow) {
-      notify.error('Allow pop-ups to open the official PDF for printing.');
-      return;
-    }
-
-    setPrintingPdf(true);
-    try {
-      const blob = await downloadIARPdf(selectedPR.id);
-      if (!showPdfBlobInPreview(previewWindow, blob)) {
-        throw new Error('The PDF preview window was closed before the document opened.');
-      }
-      notify.success('Official IAR PDF opened for printing.');
-    } catch (error: unknown) {
-      previewWindow.close();
-      notify.error(error instanceof Error ? error.message : 'Failed to open IAR PDF.');
-    } finally {
-      setPrintingPdf(false);
-    }
-  };
-
   return (
     <div className="flex flex-col h-full space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
@@ -204,24 +175,13 @@ export default function InspectionAcceptanceReport() {
             <button
               type="button"
               onClick={handleDownloadPdf}
-              disabled={!selectedPR?.iar || downloadingPdf || printingPdf}
+              disabled={!selectedPR?.iar || downloadingPdf}
               className="flex items-center space-x-2 bg-[#F4C542] border border-[#F4C542] hover:bg-[#0F2D52] hover:border-[#0F2D52] text-[#0F2D52] hover:text-white font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {downloadingPdf
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Download className="w-4 h-4" />}
               <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrintOfficialPdf}
-              disabled={!selectedPR?.iar || printingPdf || downloadingPdf}
-              className="flex items-center space-x-2 bg-white border border-gray-200 hover:border-[#0F2D52] text-[#333333] hover:text-[#0F2D52] font-semibold py-2 px-4 rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-[#333333]"
-            >
-              {printingPdf
-                ? <Loader2 className="w-4 h-4 animate-spin" />
-                : <Printer className="w-4 h-4" />}
-              <span>{printingPdf ? 'Opening PDF...' : 'Print Official PDF'}</span>
             </button>
             <button 
               type="button" 

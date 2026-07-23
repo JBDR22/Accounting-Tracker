@@ -75,6 +75,9 @@ export interface PRImportHeader {
     division: string;
     prNumber: string;
     controlNumber: string;
+    risNumber: string;
+    orNumber: string;
+    iarNumber: string;
     date: string;
     office: string;
     supplier: string;
@@ -153,6 +156,12 @@ export interface PRImportConfirmPayload {
 export interface PRImportConfirmResult {
     importedCount: number;
     createdIds: number[];
+    relatedDocuments: {
+        risCreated: number;
+        officialReceiptsCreated: number;
+        iarCreated: number;
+        skipped: number;
+    };
 }
 
 export type PRImportErrorCode =
@@ -179,6 +188,14 @@ interface MasterSheetMatch {
     score: number;
 }
 
+type RelatedDocumentField = 'risNumber' | 'orNumber' | 'iarNumber';
+
+const RELATED_DOCUMENT_LABELS: Record<RelatedDocumentField, string> = {
+    risNumber: 'RIS number',
+    orNumber: 'OR number',
+    iarNumber: 'IAR number',
+};
+
 function addIssue(
     issues: PRImportIssue[],
     cell: string,
@@ -193,6 +210,9 @@ function emptyHeader(): PRImportHeader {
         division: '',
         prNumber: '',
         controlNumber: '',
+        risNumber: '',
+        orNumber: '',
+        iarNumber: '',
         date: '',
         office: '',
         supplier: '',
@@ -453,6 +473,80 @@ function duplicateMessage(prNumber: string): string {
     return `A Purchase Request with PR number “${prNumber}” already exists. Import was not saved.`;
 }
 
+function relatedDocumentGroups(
+    records: PRImportRecord[],
+    field: RelatedDocumentField,
+): Map<string, PRImportRecord[]> {
+    const groups = new Map<string, PRImportRecord[]>();
+    for (const record of records) {
+        const value = record[field];
+        if (!value) continue;
+        const key = normalizeIdentifier(value);
+        groups.set(key, [...(groups.get(key) ?? []), record]);
+    }
+    return groups;
+}
+
+function duplicateRelatedDocumentNumbers(
+    records: PRImportRecord[],
+): Record<RelatedDocumentField, Set<string>> {
+    return {
+        risNumber: new Set(
+            [...relatedDocumentGroups(records, 'risNumber')]
+                .filter(([, matches]) => matches.length > 1)
+                .map(([key]) => key),
+        ),
+        orNumber: new Set(
+            [...relatedDocumentGroups(records, 'orNumber')]
+                .filter(([, matches]) => matches.length > 1)
+                .map(([key]) => key),
+        ),
+        iarNumber: new Set(
+            [...relatedDocumentGroups(records, 'iarNumber')]
+                .filter(([, matches]) => matches.length > 1)
+                .map(([key]) => key),
+        ),
+    };
+}
+
+function addWorkbookRelatedDocumentWarnings(preview: PRImportPreviewResult): void {
+    const fields: RelatedDocumentField[] = ['risNumber', 'orNumber', 'iarNumber'];
+    for (const field of fields) {
+        for (const matches of relatedDocumentGroups(preview.records, field).values()) {
+            if (matches.length < 2) continue;
+            const value = matches[0][field];
+            const rows = matches.map((record) => record.sourceRow).join(', ');
+            addIssue(
+                preview.warnings,
+                `rows ${rows}`,
+                field,
+                `${RELATED_DOCUMENT_LABELS[field]} “${value}” is shared by multiple PR rows (${rows}). `
+                + 'The PRs can be imported, but no related record will be created for this shared number because the database permits only one PR per document number.',
+            );
+        }
+    }
+}
+
+function addExistingRelatedDocumentWarnings(
+    preview: PRImportPreviewResult,
+    existingNumbers: Record<RelatedDocumentField, Set<string>>,
+): void {
+    const fields: RelatedDocumentField[] = ['risNumber', 'orNumber', 'iarNumber'];
+    for (const record of preview.records) {
+        for (const field of fields) {
+            const value = record[field];
+            if (!value || !existingNumbers[field].has(normalizeIdentifier(value))) continue;
+            addIssue(
+                preview.warnings,
+                `row ${record.sourceRow}`,
+                field,
+                `${RELATED_DOCUMENT_LABELS[field]} “${value}” already belongs to another Purchase Request. `
+                + 'This PR can be imported, but that existing related record will not be overwritten or relinked.',
+            );
+        }
+    }
+}
+
 function removeWorkbookDuplicates(preview: PRImportPreviewResult): void {
     const groups = new Map<string, PRImportRecord[]>();
     for (const record of preview.records) {
@@ -562,6 +656,9 @@ function parseMasterWorkbook(
         const header = emptyHeader();
         header.prNumber = prNumber;
         header.controlNumber = textFor(worksheet, row, columns, 'controlNumber');
+        header.risNumber = textFor(worksheet, row, columns, 'risNumber');
+        header.orNumber = textFor(worksheet, row, columns, 'orNumber');
+        header.iarNumber = textFor(worksheet, row, columns, 'iarNumber');
         header.date = date as string;
         header.division = textFor(worksheet, row, columns, 'division');
         header.office = textFor(worksheet, row, columns, 'office');
@@ -849,6 +946,9 @@ function validateConfirmPayload(payload: unknown): {
         const monitoringRecord = source.itemMode !== 'detailed';
         header.prNumber = normalizedString(source.prNumber);
         header.controlNumber = normalizedString(source.controlNumber);
+        header.risNumber = normalizedString(source.risNumber);
+        header.orNumber = normalizedString(source.orNumber);
+        header.iarNumber = normalizedString(source.iarNumber);
         header.date = parseDateString(normalizedString(source.date)) ?? '';
         header.division = normalizedString(source.division)
             || divisionDefault
@@ -952,14 +1052,35 @@ export const prImportService = {
         const preview = await parsePurchaseRequestWorkbook(buffer);
         if (preview.records.length === 0) return preview;
 
-        const existing = await prisma.purchaseRequest.findMany({
-            where: { prNumber: { in: preview.records.map((record) => record.prNumber) } },
-            select: { prNumber: true },
-        });
-        const existingNumbers = new Set(existing.map((record) => normalizeIdentifier(record.prNumber)));
+        const relatedValues = {
+            risNumber: preview.records.map((record) => record.risNumber).filter(Boolean),
+            orNumber: preview.records.map((record) => record.orNumber).filter(Boolean),
+            iarNumber: preview.records.map((record) => record.iarNumber).filter(Boolean),
+        };
+        const [existingPRs, existingRIS, existingReceipts, existingIARs] = await Promise.all([
+            prisma.purchaseRequest.findMany({
+                where: { prNumber: { in: preview.records.map((record) => record.prNumber) } },
+                select: { prNumber: true },
+            }),
+            prisma.requisitionIssueSlip.findMany({
+                where: { risNumber: { in: relatedValues.risNumber } },
+                select: { risNumber: true },
+            }),
+            prisma.officialReceipt.findMany({
+                where: { orNumber: { in: relatedValues.orNumber } },
+                select: { orNumber: true },
+            }),
+            prisma.inspectionAcceptanceReport.findMany({
+                where: { iarNumber: { in: relatedValues.iarNumber } },
+                select: { iarNumber: true },
+            }),
+        ]);
+        const existingPRNumbers = new Set(
+            existingPRs.map((record) => normalizeIdentifier(record.prNumber)),
+        );
         const retained: PRImportRecord[] = [];
         for (const record of preview.records) {
-            if (!existingNumbers.has(normalizeIdentifier(record.prNumber))) {
+            if (!existingPRNumbers.has(normalizeIdentifier(record.prNumber))) {
                 retained.push(record);
                 continue;
             }
@@ -983,6 +1104,18 @@ export const prImportService = {
             office: preview.missingDefaults.office,
             supplier: retained.some((record) => !record.supplier),
         };
+        addWorkbookRelatedDocumentWarnings(preview);
+        addExistingRelatedDocumentWarnings(preview, {
+            risNumber: new Set(
+                existingRIS.map((record) => normalizeIdentifier(record.risNumber)),
+            ),
+            orNumber: new Set(
+                existingReceipts.map((record) => normalizeIdentifier(record.orNumber)),
+            ),
+            iarNumber: new Set(
+                existingIARs.map((record) => normalizeIdentifier(record.iarNumber)),
+            ),
+        });
         preview.valid = preview.errors.length === 0 && retained.length > 0;
         return preview;
     },
@@ -997,22 +1130,72 @@ export const prImportService = {
             );
         }
 
-        const existing = await prisma.purchaseRequest.findMany({
-            where: { prNumber: { in: validated.records.map((record) => record.prNumber) } },
-            select: { prNumber: true },
-        });
-        if (existing.length > 0) {
+        const relatedValues = {
+            risNumber: validated.records.map((record) => record.risNumber).filter(Boolean),
+            orNumber: validated.records.map((record) => record.orNumber).filter(Boolean),
+            iarNumber: validated.records.map((record) => record.iarNumber).filter(Boolean),
+        };
+        const [existingPRs, existingRIS, existingReceipts, existingIARs] = await Promise.all([
+            prisma.purchaseRequest.findMany({
+                where: { prNumber: { in: validated.records.map((record) => record.prNumber) } },
+                select: { prNumber: true },
+            }),
+            prisma.requisitionIssueSlip.findMany({
+                where: { risNumber: { in: relatedValues.risNumber } },
+                select: { risNumber: true },
+            }),
+            prisma.officialReceipt.findMany({
+                where: { orNumber: { in: relatedValues.orNumber } },
+                select: { orNumber: true },
+            }),
+            prisma.inspectionAcceptanceReport.findMany({
+                where: { iarNumber: { in: relatedValues.iarNumber } },
+                select: { iarNumber: true },
+            }),
+        ]);
+        if (existingPRs.length > 0) {
             throw new PRImportError(
                 'PR_IMPORT_DUPLICATE',
                 [],
-                duplicateMessage(existing[0].prNumber),
+                duplicateMessage(existingPRs[0].prNumber),
             );
         }
 
+        const skippedNumbers = duplicateRelatedDocumentNumbers(validated.records);
+        for (const record of existingRIS) {
+            skippedNumbers.risNumber.add(normalizeIdentifier(record.risNumber));
+        }
+        for (const record of existingReceipts) {
+            skippedNumbers.orNumber.add(normalizeIdentifier(record.orNumber));
+        }
+        for (const record of existingIARs) {
+            skippedNumbers.iarNumber.add(normalizeIdentifier(record.iarNumber));
+        }
+
         try {
+            let risCreated = 0;
+            let officialReceiptsCreated = 0;
+            let iarCreated = 0;
+            let skipped = 0;
             const createdIds = await prisma.$transaction(async (transaction) => {
                 const ids: number[] = [];
                 for (const record of validated.records) {
+                    const createRIS = Boolean(
+                        record.risNumber
+                        && !skippedNumbers.risNumber.has(normalizeIdentifier(record.risNumber)),
+                    );
+                    const createReceipt = Boolean(
+                        record.orNumber
+                        && !skippedNumbers.orNumber.has(normalizeIdentifier(record.orNumber)),
+                    );
+                    const createIAR = Boolean(
+                        record.iarNumber
+                        && !skippedNumbers.iarNumber.has(normalizeIdentifier(record.iarNumber)),
+                    );
+                    skipped += Number(Boolean(record.risNumber) && !createRIS);
+                    skipped += Number(Boolean(record.orNumber) && !createReceipt);
+                    skipped += Number(Boolean(record.iarNumber) && !createIAR);
+
                     const created = await transaction.purchaseRequest.create({
                         data: {
                             prNumber: record.prNumber,
@@ -1032,6 +1215,32 @@ export const prImportService = {
                             approvedByDesignation: record.approvedByDesignation || null,
                             approvedByDate: record.approvedByDate ? new Date(record.approvedByDate) : null,
                             createdById,
+                            ris: createRIS
+                                ? {
+                                    create: {
+                                        risNumber: record.risNumber,
+                                        entityName: 'Department of Information and Communications Technology Regional Office No. V',
+                                    },
+                                }
+                                : undefined,
+                            iar: createIAR
+                                ? {
+                                    create: {
+                                        iarNumber: record.iarNumber,
+                                        supplier: record.supplier,
+                                        requisitioningOffice: record.office,
+                                    },
+                                }
+                                : undefined,
+                            officialReceipt: createReceipt
+                                ? {
+                                    create: {
+                                        orNumber: record.orNumber,
+                                        supplier: record.supplier,
+                                        amount: record.amount,
+                                    },
+                                }
+                                : undefined,
                             items: {
                                 create: record.items.map((item) => ({
                                     stockNo: item.stockNo,
@@ -1044,18 +1253,30 @@ export const prImportService = {
                         },
                         select: { id: true },
                     });
+                    risCreated += Number(createRIS);
+                    officialReceiptsCreated += Number(createReceipt);
+                    iarCreated += Number(createIAR);
                     ids.push(created.id);
                 }
                 return ids;
             }, { timeout: 30_000 });
-            return { importedCount: createdIds.length, createdIds };
+            return {
+                importedCount: createdIds.length,
+                createdIds,
+                relatedDocuments: {
+                    risCreated,
+                    officialReceiptsCreated,
+                    iarCreated,
+                    skipped,
+                },
+            };
         } catch (error: unknown) {
             const code = asRecord(error)?.code;
             if (code === 'P2002') {
                 throw new PRImportError(
                     'PR_IMPORT_DUPLICATE',
                     [],
-                    'A Purchase Request number became duplicated during import. No records were saved.',
+                    'A Purchase Request or related document number became duplicated during import. No records were saved.',
                 );
             }
             throw error;

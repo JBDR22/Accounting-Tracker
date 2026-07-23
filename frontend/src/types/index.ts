@@ -145,6 +145,9 @@ export interface PRImportHeader {
   division: string;
   prNumber: string;
   controlNumber: string;
+  risNumber: string;
+  orNumber: string;
+  iarNumber: string;
   date: string;
   office: string;
   supplier: string;
@@ -223,4 +226,10 @@ export interface PRImportConfirmPayload {
 export interface PRImportConfirmResult {
   importedCount: number;
   createdIds: number[];
+  relatedDocuments: {
+    risCreated: number;
+    officialReceiptsCreated: number;
+    iarCreated: number;
+    skipped: number;
+  };
 }

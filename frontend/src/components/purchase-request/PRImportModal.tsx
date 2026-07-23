@@ -129,6 +129,11 @@ export default function PRImportModal({ onClose }: PRImportModalProps) {
         },
       });
       notify.success(`${result.importedCount} Purchase Request record(s) imported successfully.`);
+      if (result.relatedDocuments.skipped > 0) {
+        notify.warning(
+          `${result.relatedDocuments.skipped} shared or existing related document reference(s) were not relinked. See the preview warnings for details.`,
+        );
+      }
       onClose();
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to import the Purchase Requests.';
@@ -241,15 +246,15 @@ export default function PRImportModal({ onClose }: PRImportModalProps) {
                   {preview.valid && preview.records.length > 0 && <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700"><CheckCircle2 className="h-4 w-4" />Validated</span>}
                 </div>
                 <div className="max-h-80 overflow-auto">
-                  <table className="w-full min-w-[1050px] text-left text-sm">
-                    <thead className="sticky top-0 bg-gray-50 text-[#333333]"><tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">PR Number</th><th className="px-3 py-2">Control Number</th><th className="px-3 py-2">Requestor</th><th className="px-3 py-2">Particulars / Summary Item</th><th className="px-3 py-2">Supplier</th><th className="px-3 py-2 text-right">Amount</th></tr></thead>
+                  <table className="w-full min-w-[1400px] text-left text-sm">
+                    <thead className="sticky top-0 bg-gray-50 text-[#333333]"><tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">PR Number</th><th className="px-3 py-2">Control Number</th><th className="px-3 py-2">RIS Number</th><th className="px-3 py-2">OR Number</th><th className="px-3 py-2">IAR Number</th><th className="px-3 py-2">Requestor</th><th className="px-3 py-2">Particulars / Summary Item</th><th className="px-3 py-2">Supplier</th><th className="px-3 py-2 text-right">Amount</th></tr></thead>
                     <tbody>
                       {preview.records.map((record) => (
                         <tr key={`${record.sourceRow}-${record.prNumber}`} className="border-t border-gray-100 align-top">
-                          <td className="px-3 py-2 text-gray-500">{record.sourceRow}</td><td className="px-3 py-2 whitespace-nowrap">{record.date}</td><td className="px-3 py-2 font-semibold text-[#0F2D52]">{record.prNumber}</td><td className="px-3 py-2">{record.controlNumber || '—'}</td><td className="px-3 py-2">{record.requestor}</td><td className="max-w-md px-3 py-2">{record.purpose}</td><td className="px-3 py-2">{record.supplier || 'Manual value required'}</td><td className="px-3 py-2 text-right font-semibold">{pesoFormatter.format(record.amount)}</td>
+                          <td className="px-3 py-2 text-gray-500">{record.sourceRow}</td><td className="px-3 py-2 whitespace-nowrap">{record.date}</td><td className="px-3 py-2 font-semibold text-[#0F2D52]">{record.prNumber}</td><td className="px-3 py-2">{record.controlNumber || '—'}</td><td className="px-3 py-2">{record.risNumber || '—'}</td><td className="px-3 py-2">{record.orNumber || '—'}</td><td className="px-3 py-2">{record.iarNumber || '—'}</td><td className="px-3 py-2">{record.requestor}</td><td className="max-w-md px-3 py-2">{record.purpose}</td><td className="px-3 py-2">{record.supplier || 'Manual value required'}</td><td className="px-3 py-2 text-right font-semibold">{pesoFormatter.format(record.amount)}</td>
                         </tr>
                       ))}
-                      {preview.records.length === 0 && <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-500">No eligible Purchase Request records were found.</td></tr>}
+                      {preview.records.length === 0 && <tr><td colSpan={11} className="px-4 py-6 text-center text-gray-500">No eligible Purchase Request records were found.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -268,7 +273,7 @@ export default function PRImportModal({ onClose }: PRImportModalProps) {
         </div>
 
         <footer className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-[#F5F7FA] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-gray-500">Only PR headers and PR items are created. RIS, IAR, PCV, and OR columns are ignored.</p>
+          <p className="text-xs text-gray-500">Unique RIS, IAR, and OR numbers create related records with the PR. PCV-only data remains ignored.</p>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <button type="button" onClick={onClose} disabled={isBusy} className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-semibold text-[#333333] hover:bg-gray-50 disabled:opacity-50">Cancel</button>
             <button type="button" onClick={handleConfirm} disabled={!canConfirm} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2D52] px-5 py-2.5 font-semibold text-white hover:bg-[#F4C542] hover:text-[#0F2D52] disabled:cursor-not-allowed disabled:opacity-50">

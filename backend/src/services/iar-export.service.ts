@@ -7,6 +7,13 @@ const WORKSHEET_NAME = 'IAR-TEMPLATE';
 const FIRST_ITEM_ROW = 11;
 const LAST_ITEM_ROW = 31;
 const MAX_ITEMS = LAST_ITEM_ROW - FIRST_ITEM_ROW + 1;
+const ITEM_DESCRIPTION_CHARS_PER_LINE = 55;
+const ITEM_ROW_MAX_HEIGHT = 60;
+const SUPPLIER_CHARS_PER_LINE = 52;
+const HEADER_ROW_MAX_HEIGHT = 42;
+const NAME_CHARS_PER_LINE = 32;
+const NAME_ROW_MAX_HEIGHT = 36;
+const WRAPPED_LINE_HEIGHT = 14;
 
 export type IARExportErrorCode =
     | 'PR_NOT_FOUND'
@@ -79,6 +86,37 @@ function setDate(
     worksheet.getCell(address).value = excelDate(value);
 }
 
+function wrappedLineCount(value: string, charactersPerLine: number): number {
+    return Math.max(
+        1,
+        ...value.split(/\r?\n/).map((line) => Math.max(1, Math.ceil(line.length / charactersPerLine))),
+    );
+}
+
+function makeRangeWrapSafe(
+    worksheet: ExcelJS.Worksheet,
+    row: number,
+    firstColumn: number,
+    lastColumn: number,
+    value: string,
+    charactersPerLine: number,
+    maximumHeight: number,
+): void {
+    const lineCount = wrappedLineCount(value, charactersPerLine);
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const cell = worksheet.getCell(row, column);
+        cell.alignment = {
+            ...cell.alignment,
+            vertical: lineCount > 1 ? 'top' : (cell.alignment?.vertical ?? 'middle'),
+            wrapText: true,
+        };
+    }
+
+    const currentHeight = worksheet.getRow(row).height ?? WRAPPED_LINE_HEIGHT;
+    const requiredHeight = lineCount * WRAPPED_LINE_HEIGHT + 2;
+    worksheet.getRow(row).height = Math.min(maximumHeight, Math.max(currentHeight, requiredHeight));
+}
+
 export async function buildIARWorkbook(data: IARExportData): Promise<Buffer> {
     const iarNumber = text(data.iar.iarNumber);
     if (!iarNumber) throw new IARExportError('IAR_NUMBER_REQUIRED');
@@ -98,7 +136,17 @@ export async function buildIARWorkbook(data: IARExportData): Promise<Buffer> {
     const worksheet = workbook.getWorksheet(WORKSHEET_NAME);
     if (!worksheet) throw new IARExportError('IAR_TEMPLATE_INVALID');
 
-    worksheet.getCell('C6').value = text(data.iar.supplier) || text(data.supplier);
+    const supplier = text(data.iar.supplier) || text(data.supplier);
+    worksheet.getCell('C6').value = supplier;
+    makeRangeWrapSafe(
+        worksheet,
+        6,
+        3,
+        10,
+        supplier,
+        SUPPLIER_CHARS_PER_LINE,
+        HEADER_ROW_MAX_HEIGHT,
+    );
     worksheet.getCell('L6').value = iarNumber;
     worksheet.getCell('C7').value = text(data.iar.poNumber);
     setDate(worksheet, 'F7', data.iar.poDate);
@@ -118,13 +166,32 @@ export async function buildIARWorkbook(data: IARExportData): Promise<Buffer> {
         const row = FIRST_ITEM_ROW + index;
         worksheet.getCell(`A${row}`).value = text(item.stockNo);
         worksheet.getCell(`C${row}`).value = text(item.unit);
-        worksheet.getCell(`D${row}`).value = text(item.description);
+        const description = text(item.description);
+        worksheet.getCell(`D${row}`).value = description;
         worksheet.getCell(`L${row}`).value = Number(item.quantity);
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            4,
+            11,
+            description,
+            ITEM_DESCRIPTION_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     });
 
     if (data.items.length < MAX_ITEMS) {
         const terminatorRow = FIRST_ITEM_ROW + data.items.length;
         worksheet.getCell(`D${terminatorRow}`).value = '**NOTHING FOLLOWS**';
+        makeRangeWrapSafe(
+            worksheet,
+            terminatorRow,
+            4,
+            11,
+            '**NOTHING FOLLOWS**',
+            ITEM_DESCRIPTION_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     }
 
     setDate(worksheet, 'D34', data.iar.inspectionDate);
@@ -138,6 +205,24 @@ export async function buildIARWorkbook(data: IARExportData): Promise<Buffer> {
     worksheet.getCell('I38').value = data.iar.acceptancePartial ? '/' : '';
     worksheet.getCell('B43').value = text(data.iar.inspectionOfficer);
     worksheet.getCell('H43').value = text(data.iar.acceptanceOfficer);
+    makeRangeWrapSafe(
+        worksheet,
+        43,
+        2,
+        5,
+        text(data.iar.inspectionOfficer),
+        NAME_CHARS_PER_LINE,
+        NAME_ROW_MAX_HEIGHT,
+    );
+    makeRangeWrapSafe(
+        worksheet,
+        43,
+        8,
+        11,
+        text(data.iar.acceptanceOfficer),
+        NAME_CHARS_PER_LINE,
+        NAME_ROW_MAX_HEIGHT,
+    );
 
     const output = await workbook.xlsx.writeBuffer();
     return Buffer.from(output);

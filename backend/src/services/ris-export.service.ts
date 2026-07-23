@@ -12,8 +12,18 @@ const FIRST_ITEM_ROW = 14;
 const LAST_ITEM_ROW = 33;
 const MAX_ITEMS = LAST_ITEM_ROW - FIRST_ITEM_ROW + 1;
 const PURPOSE_LINE_MAX_LENGTH = 100;
+const ITEM_TEXT_CHARS_PER_LINE = 30;
+const ITEM_ROW_MAX_HEIGHT = 72;
+const PURPOSE_ROW_MAX_HEIGHT = 60;
+const WRAPPED_LINE_HEIGHT = 14;
 const CHECKED_BOX = '☑';
 const UNCHECKED_BOX = '☐';
+const MONITORING_DEFAULT_DIVISION = 'Administrative and Finance Division';
+const MONITORING_DEFAULT_OFFICE = 'DICT Regional Office No. V';
+const MONITORING_RIS_DIVISION_DISPLAY = 'ADMINISTRATIVE AND FINANCE DIVISION';
+const MONITORING_RIS_OFFICE_DISPLAY = 'DICT REGIONAL OFFICE NO. V';
+const MONITORING_RIS_ENTITY_NAME =
+    'Department of Information and Communications Technology Regional Office No. V';
 
 export type RISExportErrorCode =
     | 'PR_NOT_FOUND'
@@ -126,6 +136,22 @@ function combinedLabel(label: string, value: string | null | undefined): string 
     return `${label} : ${trimmed || '______________________'}`;
 }
 
+function sameText(value: string, expected: string): boolean {
+    return value.localeCompare(expected, 'en-US', { sensitivity: 'accent' }) === 0;
+}
+
+function formatDivisionForOfficialRIS(value: string): string {
+    return sameText(value, MONITORING_DEFAULT_DIVISION)
+        ? MONITORING_RIS_DIVISION_DISPLAY
+        : value;
+}
+
+function formatOfficeForOfficialRIS(value: string): string {
+    return sameText(value, MONITORING_DEFAULT_OFFICE)
+        ? MONITORING_RIS_OFFICE_DISPLAY
+        : value;
+}
+
 function stockAvailabilitySymbols(
     stockAvailableYes: boolean | null,
     stockAvailableNo: boolean | null,
@@ -133,6 +159,37 @@ function stockAvailabilitySymbols(
     if (stockAvailableYes === true) return [CHECKED_BOX, UNCHECKED_BOX];
     if (stockAvailableNo === true) return [UNCHECKED_BOX, CHECKED_BOX];
     return [UNCHECKED_BOX, UNCHECKED_BOX];
+}
+
+function wrappedLineCount(value: string, charactersPerLine: number): number {
+    return Math.max(
+        1,
+        ...value.split(/\r?\n/).map((line) => Math.max(1, Math.ceil(line.length / charactersPerLine))),
+    );
+}
+
+function makeRangeWrapSafe(
+    worksheet: ExcelJS.Worksheet,
+    row: number,
+    firstColumn: number,
+    lastColumn: number,
+    value: string,
+    charactersPerLine: number,
+    maximumHeight: number,
+): void {
+    const lineCount = wrappedLineCount(value, charactersPerLine);
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const cell = worksheet.getCell(row, column);
+        cell.alignment = {
+            ...cell.alignment,
+            vertical: lineCount > 1 ? 'top' : (cell.alignment?.vertical ?? 'middle'),
+            wrapText: true,
+        };
+    }
+
+    const currentHeight = worksheet.getRow(row).height ?? WRAPPED_LINE_HEIGHT;
+    const requiredHeight = lineCount * WRAPPED_LINE_HEIGHT + 2;
+    worksheet.getRow(row).height = Math.min(maximumHeight, Math.max(currentHeight, requiredHeight));
 }
 
 export function splitPurpose(value: string): [string, string, string] {
@@ -198,14 +255,16 @@ export async function buildRISWorkbook(data: RISExportData): Promise<Buffer> {
     if (!worksheet) throw new RISExportError('RIS_TEMPLATE_INVALID');
     worksheet.name = OUTPUT_WORKSHEET_NAME;
 
-    worksheet.getCell('C8').value = text(data.ris.entityName);
+    const entityName = text(data.ris.entityName)
+        || (sameText(office, MONITORING_DEFAULT_OFFICE) ? MONITORING_RIS_ENTITY_NAME : '');
+    worksheet.getCell('C8').value = entityName;
     worksheet.getCell('G8').value = combinedLabel('Fund Cluster', data.ris.fundCluster);
-    worksheet.getCell('B10').value = division;
+    worksheet.getCell('B10').value = formatDivisionForOfficialRIS(division);
     worksheet.getCell('F10').value = combinedLabel(
         'Responsibility Center Code',
         data.ris.responsibilityCenterCode,
     );
-    worksheet.getCell('B11').value = office;
+    worksheet.getCell('B11').value = formatOfficeForOfficialRIS(office);
     worksheet.getCell('G11').value = risNumber;
 
     for (let row = FIRST_ITEM_ROW; row <= LAST_ITEM_ROW; row += 1) {
@@ -228,16 +287,55 @@ export async function buildRISWorkbook(data: RISExportData): Promise<Buffer> {
         worksheet.getCell(`F${row}`).value = noSymbol;
         worksheet.getCell(`G${row}`).value = item.issueQty;
         worksheet.getCell(`H${row}`).value = item.remarks;
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            3,
+            3,
+            item.description,
+            ITEM_TEXT_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            8,
+            8,
+            item.remarks ?? '',
+            ITEM_TEXT_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     });
 
     if (items.length < MAX_ITEMS) {
-        worksheet.getCell(`C${FIRST_ITEM_ROW + items.length}`).value = '**NOTHING FOLLOWS**';
+        const markerRow = FIRST_ITEM_ROW + items.length;
+        worksheet.getCell(`C${markerRow}`).value = '**NOTHING FOLLOWS**';
+        makeRangeWrapSafe(
+            worksheet,
+            markerRow,
+            3,
+            3,
+            '**NOTHING FOLLOWS**',
+            ITEM_TEXT_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     }
 
     const purposeLines = splitPurpose(purpose);
     worksheet.getCell('B35').value = purposeLines[0];
     worksheet.getCell('B36').value = purposeLines[1];
     worksheet.getCell('B37').value = purposeLines[2];
+    purposeLines.forEach((line, index) => {
+        makeRangeWrapSafe(
+            worksheet,
+            35 + index,
+            2,
+            8,
+            line,
+            PURPOSE_LINE_MAX_LENGTH,
+            PURPOSE_ROW_MAX_HEIGHT,
+        );
+    });
 
     worksheet.getCell('C39').value = null;
     worksheet.getCell('D39').value = null;

@@ -11,6 +11,13 @@ const EXAMPLE_WORKSHEET_NAMES = ['Oil Filter', 'fluorescent'];
 const FIRST_ITEM_ROW = 9;
 const LAST_ITEM_ROW = 30;
 const MAX_ITEMS = LAST_ITEM_ROW - FIRST_ITEM_ROW + 1;
+const ITEM_DESCRIPTION_CHARS_PER_LINE = 58;
+const ITEM_ROW_MAX_HEIGHT = 60;
+const PURPOSE_CHARS_PER_LINE = 95;
+const PURPOSE_ROW_MAX_HEIGHT = 60;
+const WRAPPED_LINE_HEIGHT = 14;
+const MONITORING_DEFAULT_OFFICE = 'DICT Regional Office No. V';
+const MONITORING_PR_OFFICE_DISPLAY = 'DICT- REGION V';
 
 export type PRExportErrorCode =
     | 'PR_NOT_FOUND'
@@ -138,6 +145,46 @@ function finiteNumber(value: number, code: PRExportErrorCode): number {
     return value;
 }
 
+function sameText(value: string, expected: string): boolean {
+    return value.localeCompare(expected, 'en-US', { sensitivity: 'accent' }) === 0;
+}
+
+function formatOfficeForOfficialPR(value: string): string {
+    return sameText(value, MONITORING_DEFAULT_OFFICE)
+        ? MONITORING_PR_OFFICE_DISPLAY
+        : value;
+}
+
+function wrappedLineCount(value: string, charactersPerLine: number): number {
+    return Math.max(
+        1,
+        ...value.split(/\r?\n/).map((line) => Math.max(1, Math.ceil(line.length / charactersPerLine))),
+    );
+}
+
+function makeRangeWrapSafe(
+    worksheet: ExcelJS.Worksheet,
+    row: number,
+    firstColumn: number,
+    lastColumn: number,
+    value: string,
+    charactersPerLine: number,
+    maximumHeight: number,
+): void {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const cell = worksheet.getCell(row, column);
+        cell.alignment = {
+            ...cell.alignment,
+            vertical: wrappedLineCount(value, charactersPerLine) > 1 ? 'top' : (cell.alignment?.vertical ?? 'middle'),
+            wrapText: true,
+        };
+    }
+
+    const currentHeight = worksheet.getRow(row).height ?? WRAPPED_LINE_HEIGHT;
+    const requiredHeight = wrappedLineCount(value, charactersPerLine) * WRAPPED_LINE_HEIGHT + 2;
+    worksheet.getRow(row).height = Math.min(maximumHeight, Math.max(currentHeight, requiredHeight));
+}
+
 export async function buildPurchaseRequestWorkbook(data: PRExportData): Promise<Buffer> {
     const prNumber = requiredText(data.prNumber, 'PR_NUMBER_REQUIRED');
     const prDate = requiredDate(data.date);
@@ -177,7 +224,7 @@ export async function buildPurchaseRequestWorkbook(data: PRExportData): Promise<
     worksheet.getCell('B6').value = division;
     worksheet.getCell('F6').value = prNumber;
     worksheet.getCell('I6').value = prDate;
-    worksheet.getCell('B7').value = office;
+    worksheet.getCell('B7').value = formatOfficeForOfficialPR(office);
     worksheet.getCell('F7').value = text(data.saiNumber);
     worksheet.getCell('I7').value = formatCombinedDate(optionalDate(data.saiDate));
 
@@ -195,14 +242,42 @@ export async function buildPurchaseRequestWorkbook(data: PRExportData): Promise<
         worksheet.getCell(`G${row}`).value = item.quantity;
         worksheet.getCell(`H${row}`).value = item.unitCost;
         worksheet.getCell(`I${row}`).value = item.totalCost;
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            3,
+            6,
+            item.description,
+            ITEM_DESCRIPTION_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     });
 
     if (items.length < MAX_ITEMS) {
-        worksheet.getCell(`C${FIRST_ITEM_ROW + items.length}`).value = '**Nothing Follows**';
+        const markerRow = FIRST_ITEM_ROW + items.length;
+        worksheet.getCell(`C${markerRow}`).value = '**Nothing Follows**';
+        makeRangeWrapSafe(
+            worksheet,
+            markerRow,
+            3,
+            6,
+            '**Nothing Follows**',
+            ITEM_DESCRIPTION_CHARS_PER_LINE,
+            ITEM_ROW_MAX_HEIGHT,
+        );
     }
 
     worksheet.getCell('I31').value = grandTotal;
     worksheet.getCell('B32').value = purpose;
+    makeRangeWrapSafe(
+        worksheet,
+        32,
+        2,
+        9,
+        purpose,
+        PURPOSE_CHARS_PER_LINE,
+        PURPOSE_ROW_MAX_HEIGHT,
+    );
     worksheet.getCell('B34').value = null;
     worksheet.getCell('F34').value = null;
     worksheet.getCell('B36').value = requestor;

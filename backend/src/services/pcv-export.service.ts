@@ -9,6 +9,14 @@ const WORKSHEET_NAME = 'Petty Cash Voucher';
 const FIRST_PARTICULARS_ROW = 15;
 const LAST_PARTICULARS_ROW = 21;
 const PARTICULARS_LINE_LENGTH = 32;
+const PARTICULAR_CELL_CHARS_PER_LINE = 13;
+const PARTICULARS_ROW_MAX_HEIGHT = 60;
+const HEADER_TEXT_ROW_MAX_HEIGHT = 42;
+const NAME_ROW_MAX_HEIGHT = 36;
+const WRAPPED_LINE_HEIGHT = 14;
+const MONITORING_DEFAULT_OFFICE = 'DICT Regional Office No. V';
+const MONITORING_PCV_ENTITY_NAME = 'DICT';
+const MONITORING_PCV_FUND_CLUSTER = 'Regional Office No. V';
 const XLSX_CONTENT_TYPES_PATH = '[Content_Types].xml';
 const WORKSHEET_PATH = 'xl/worksheets/sheet1.xml';
 const WORKSHEET_RELATIONSHIPS_PATH = 'xl/worksheets/_rels/sheet1.xml.rels';
@@ -65,6 +73,7 @@ interface ExportPCV {
 
 export interface PCVExportData {
     prNumber: string | null;
+    office?: string | null;
     pcv: ExportPCV;
 }
 
@@ -119,6 +128,10 @@ function combinedLabel(label: string, value: string | null | undefined): string 
     return trimmed ? `${label} : ${trimmed}` : `${label} :`;
 }
 
+function sameText(value: string, expected: string): boolean {
+    return value.localeCompare(expected, 'en-US', { sensitivity: 'accent' }) === 0;
+}
+
 function requiredAmount(value: number | null): number {
     if (value === null || !Number.isFinite(value)) {
         throw new PCVExportError('PCV_AMOUNT_INVALID');
@@ -163,10 +176,16 @@ function splitParticulars(value: string): string[] {
     const capacity = LAST_PARTICULARS_ROW - FIRST_PARTICULARS_ROW + 1;
     if (lines.length <= capacity) return lines;
 
-    return [
-        ...lines.slice(0, capacity - 1),
-        lines.slice(capacity - 1).join(' '),
-    ];
+    const balancedLines: string[] = [];
+    let offset = 0;
+    for (let slot = 0; slot < capacity; slot += 1) {
+        const remainingLines = lines.length - offset;
+        const remainingSlots = capacity - slot;
+        const lineCount = Math.ceil(remainingLines / remainingSlots);
+        balancedLines.push(lines.slice(offset, offset + lineCount).join(' '));
+        offset += lineCount;
+    }
+    return balancedLines;
 }
 
 function splitLineAcrossParticularCells(line: string): [string, string] {
@@ -179,6 +198,37 @@ function splitLineAcrossParticularCells(line: string): [string, string] {
 
     if (splitAt <= 0) return [line, ''];
     return [line.slice(0, splitAt).trim(), line.slice(splitAt + 1).trim()];
+}
+
+function wrappedLineCount(value: string, charactersPerLine: number): number {
+    return Math.max(
+        1,
+        ...value.split(/\r?\n/).map((line) => Math.max(1, Math.ceil(line.length / charactersPerLine))),
+    );
+}
+
+function makeRangeWrapSafe(
+    worksheet: ExcelJS.Worksheet,
+    row: number,
+    firstColumn: number,
+    lastColumn: number,
+    value: string,
+    charactersPerLine: number,
+    maximumHeight: number,
+): void {
+    const lineCount = wrappedLineCount(value, charactersPerLine);
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const cell = worksheet.getCell(row, column);
+        cell.alignment = {
+            ...cell.alignment,
+            vertical: lineCount > 1 ? 'top' : (cell.alignment?.vertical ?? 'middle'),
+            wrapText: true,
+        };
+    }
+
+    const currentHeight = worksheet.getRow(row).height ?? WRAPPED_LINE_HEIGHT;
+    const requiredHeight = lineCount * WRAPPED_LINE_HEIGHT + 2;
+    worksheet.getRow(row).height = Math.min(maximumHeight, Math.max(currentHeight, requiredHeight));
 }
 
 function replaceCheckboxText(
@@ -382,12 +432,21 @@ export async function buildPCVWorkbook(data: PCVExportData): Promise<Buffer> {
     if (!worksheet) throw new PCVExportError('PCV_TEMPLATE_INVALID');
 
     worksheet.getCell('F3').value = combinedLabel('No.', controlNumber);
-    worksheet.getCell('A5').value = combinedLabel('Entity Name', data.pcv.entityName);
+    const importedMonitoringOffice = sameText(text(data.office), MONITORING_DEFAULT_OFFICE);
+    const entityName = text(data.pcv.entityName)
+        || (importedMonitoringOffice ? MONITORING_PCV_ENTITY_NAME : '');
+    const fundCluster = text(data.pcv.fundCluster)
+        || (importedMonitoringOffice ? MONITORING_PCV_FUND_CLUSTER : '');
+    worksheet.getCell('A5').value = combinedLabel('Entity Name', entityName);
     worksheet.getCell('F5').value = formatDateWithLabel(data.pcv.date);
-    worksheet.getCell('A6').value = combinedLabel('Fund Cluster', data.pcv.fundCluster);
-    worksheet.getCell('B8').value = text(data.pcv.payee);
+    worksheet.getCell('A6').value = combinedLabel('Fund Cluster', fundCluster);
+    const payee = text(data.pcv.payee);
+    worksheet.getCell('B8').value = payee;
+    makeRangeWrapSafe(worksheet, 8, 2, 5, payee, 45, HEADER_TEXT_ROW_MAX_HEIGHT);
     worksheet.getCell('F9').value = text(data.pcv.responsibilityCenterCode);
-    worksheet.getCell('A9').value = combinedLabel('Address', data.pcv.address);
+    const address = combinedLabel('Address', data.pcv.address);
+    worksheet.getCell('A9').value = address;
+    makeRangeWrapSafe(worksheet, 9, 1, 5, address, 55, HEADER_TEXT_ROW_MAX_HEIGHT);
 
     for (let row = FIRST_PARTICULARS_ROW; row <= LAST_PARTICULARS_ROW; row += 1) {
         worksheet.getCell(`A${row}`).value = null;
@@ -401,6 +460,24 @@ export async function buildPCVWorkbook(data: PCVExportData): Promise<Buffer> {
         const [left, right] = splitLineAcrossParticularCells(line);
         worksheet.getCell(`A${row}`).value = left;
         worksheet.getCell(`B${row}`).value = right;
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            1,
+            1,
+            left,
+            PARTICULAR_CELL_CHARS_PER_LINE,
+            PARTICULARS_ROW_MAX_HEIGHT,
+        );
+        makeRangeWrapSafe(
+            worksheet,
+            row,
+            2,
+            2,
+            right,
+            PARTICULAR_CELL_CHARS_PER_LINE,
+            PARTICULARS_ROW_MAX_HEIGHT,
+        );
     });
 
     worksheet.getCell('C15').value = amount;
@@ -419,6 +496,12 @@ export async function buildPCVWorkbook(data: PCVExportData): Promise<Buffer> {
     worksheet.getCell('A36').value = text(data.pcv.paidBy);
     worksheet.getCell('A41').value = text(data.pcv.cashReceivedBy);
     worksheet.getCell('E41').value = text(data.pcv.reimbursementReceivedBy);
+    makeRangeWrapSafe(worksheet, 25, 1, 4, text(data.pcv.requestedBy), 42, NAME_ROW_MAX_HEIGHT);
+    makeRangeWrapSafe(worksheet, 30, 1, 4, text(data.pcv.approvedBy), 42, NAME_ROW_MAX_HEIGHT);
+    makeRangeWrapSafe(worksheet, 30, 5, 8, text(data.pcv.pettyCashCustodian), 42, NAME_ROW_MAX_HEIGHT);
+    makeRangeWrapSafe(worksheet, 36, 1, 4, text(data.pcv.paidBy), 42, NAME_ROW_MAX_HEIGHT);
+    makeRangeWrapSafe(worksheet, 41, 1, 4, text(data.pcv.cashReceivedBy), 42, NAME_ROW_MAX_HEIGHT);
+    makeRangeWrapSafe(worksheet, 41, 5, 8, text(data.pcv.reimbursementReceivedBy), 42, NAME_ROW_MAX_HEIGHT);
     worksheet.getCell('A44').value = formatDateWithLabel(data.pcv.dateOfRequest);
     worksheet.getCell('E44').value = formatDateWithLabel(data.pcv.dateOfLiquidation);
 
@@ -439,6 +522,7 @@ export const pcvExportService = {
         const pcv = purchaseRequest.pcv;
         const buffer = await buildPCVWorkbook({
             prNumber: purchaseRequest.prNumber,
+            office: purchaseRequest.office,
             pcv: {
                 controlNumber: pcv.controlNumber,
                 payee: pcv.payee,

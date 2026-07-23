@@ -7,8 +7,8 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
+node_modules/
+dist/
 dist-ssr
 *.local
 
@@ -30,6 +30,9 @@ backend/.env
 backend/.env.*
 frontend/.env
 frontend/.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
 
 # Build outputs
 build/
@@ -42,6 +45,8 @@ coverage/
 tmp/
 temp/
 *.tmp
+handoff/*.sql
+*.sql
 
 # OS files
 Thumbs.db

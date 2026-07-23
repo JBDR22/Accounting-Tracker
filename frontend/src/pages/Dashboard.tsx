@@ -59,6 +59,10 @@ function formatPeso(value: number): string {
   })}`;
 }
 
+function hasDocumentNumber(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 /**
  * Format a YYYY-MM-DD (or ISO timestamp) as "DD MMM YYYY" using UTC, avoiding
  * timezone shifts. Returns '' for invalid or missing values.
@@ -107,18 +111,25 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
 
   // --- KPI metrics derived from live data ---
   // Rule: pr.amount is pre-computed by the backend (sum of PRItem.totalCost).
-  // Rule: "Completed" uses pr.status === 'Completed' — the only explicit completion
-  //       signal in the current data model.
+  // Rule: completed documents count each PR and each related form with a
+  //       nonblank identifying document number.
   const stats = useMemo(() => {
     const totalPRs = purchaseRequests.length;
     const withRIS  = purchaseRequests.filter(p => p.ris != null).length;
-    const completedCount = purchaseRequests.filter(p => p.status === 'Completed').length;
+    const completedDocuments = purchaseRequests.reduce((count, pr) => (
+      count
+      + 1
+      + (hasDocumentNumber(pr.ris?.risNumber) ? 1 : 0)
+      + (hasDocumentNumber(pr.iar?.iarNumber) ? 1 : 0)
+      + (hasDocumentNumber(pr.pcv?.controlNumber) ? 1 : 0)
+      + (hasDocumentNumber(pr.officialReceipt?.orNumber) ? 1 : 0)
+    ), 0);
     const sum = purchaseRequests.reduce((acc, pr) => {
       const v = Number(pr.amount);
       return acc + (Number.isFinite(v) ? v : 0);
     }, 0);
     const totalAmount = formatPeso(sum);
-    return { totalPRs, withRIS, completedCount, totalAmount };
+    return { totalPRs, withRIS, completedDocuments, totalAmount };
   }, [purchaseRequests]);
 
   // --- Chart data: PRs and RIS counts for the current six-month calendar window ---
@@ -323,9 +334,9 @@ export default function Dashboard({ setActivePage }: DashboardProps) {
 
         <div className="group flex min-w-0 max-w-full items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition-all hover:shadow-md sm:p-5">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Completed</p>
-            <h3 className="text-3xl font-bold text-[#0F2D52]">{stats.completedCount}</h3>
-            <p className="text-xs text-[#0F2D52] mt-2 flex items-center font-medium"><CheckCircle className="w-3 h-3 mr-1" /> Transactions done</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Completed Documents</p>
+            <h3 className="text-3xl font-bold text-[#0F2D52]">{stats.completedDocuments}</h3>
+            <p className="text-xs text-[#0F2D52] mt-2 flex items-center font-medium"><CheckCircle className="w-3 h-3 mr-1" /> Documents encoded</p>
           </div>
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0F2D52]/5 transition-colors group-hover:bg-[#0F2D52]">
             <ClipboardCheck className="w-6 h-6 text-[#0F2D52] group-hover:text-white transition-colors" />

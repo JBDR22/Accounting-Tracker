@@ -6,9 +6,10 @@ export const authController = {
         const { fullName, email, password } = req.body;
 
         try {
-            const user = await authService.registerUser(fullName, email, password);
+            const { token, user } = await authService.registerUser(fullName, email, password);
             res.status(201).json({
                 message: 'User registered successfully.',
+                token,
                 user,
             });
         } catch (error: any) {
@@ -26,7 +27,7 @@ export const authController = {
                     res.status(400).json({ error: 'password is required.' });
                     return;
                 case 'VALIDATION_PASSWORD_TOO_SHORT':
-                    res.status(400).json({ error: 'password must be at least 8 characters.' });
+                    res.status(400).json({ error: 'password must be at least 6 characters.' });
                     return;
                 case 'EMAIL_ALREADY_EXISTS':
                     res.status(409).json({ error: 'Email is already in use.' });

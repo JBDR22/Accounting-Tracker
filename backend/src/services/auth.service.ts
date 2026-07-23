@@ -28,7 +28,7 @@ export const authService = {
             throw new Error('VALIDATION_PASSWORD_REQUIRED');
         }
 
-        if (password.length < 8) {
+        if (password.length < 6) {
             throw new Error('VALIDATION_PASSWORD_TOO_SHORT');
         }
 
@@ -60,7 +60,15 @@ export const authService = {
             },
         });
 
-        return user;
+        const payload: JwtPayload = {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+        };
+
+        const token = jwtUtils.generateToken(payload);
+
+        return { token, user };
     },
 
     async loginUser(email: string, password: string) {

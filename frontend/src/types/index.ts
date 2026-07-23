@@ -233,3 +233,9 @@ export interface PRImportConfirmResult {
     skipped: number;
   };
 }
+
+export interface BulkDeletePurchaseRequestsResult {
+  deletedCount: number;
+  requestedCount: number;
+  notFoundIds: string[];
+}

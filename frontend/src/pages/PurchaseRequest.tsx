@@ -6,6 +6,7 @@ import PRImportModal from '../components/purchase-request/PRImportModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';
 import type { PurchaseRequest as PRType } from '../types';
 import {
+  bulkDeletePurchaseRequests,
   getPurchaseRequests,
   deletePurchaseRequest,
   downloadPurchaseRequestXlsx,
@@ -31,8 +32,11 @@ export default function PurchaseRequest() {
   const [viewingPR, setViewingPR] = useState<PRType | null>(null);
   const [editingPR, setEditingPR] = useState<PRType | null>(null);
   const [purchaseRequests, setPurchaseRequests] = useState<PRType[]>([]);
+  const [selectedPRIds, setSelectedPRIds] = useState<Set<string>>(new Set());
   const [prToDelete, setPrToDelete] = useState<string | null>(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [downloadingPRId, setDownloadingPRId] = useState<string | null>(null);
   const [downloadingPdfPRId, setDownloadingPdfPRId] = useState<string | null>(null);
 
@@ -41,6 +45,10 @@ export default function PurchaseRequest() {
       try {
         const data = await getPurchaseRequests();
         setPurchaseRequests(data);
+        const availableIds = new Set(data.map((pr) => pr.id));
+        setSelectedPRIds((selected) => new Set(
+          [...selected].filter((id) => availableIds.has(id)),
+        ));
       } catch (error) {
         console.error("Failed to fetch PRs:", error);
       }
@@ -57,6 +65,11 @@ export default function PurchaseRequest() {
     try {
       await deletePurchaseRequest(prToDelete);
       setPurchaseRequests(prev => prev.filter(pr => pr.id !== prToDelete));
+      setSelectedPRIds((selected) => {
+        const next = new Set(selected);
+        next.delete(prToDelete);
+        return next;
+      });
       toast.success("Purchase Request deleted successfully.");
     } catch (error: any) {
       console.error("Failed to delete PR:", error);
@@ -64,6 +77,61 @@ export default function PurchaseRequest() {
     } finally {
       setIsDeleting(false);
       setPrToDelete(null);
+    }
+  };
+
+  const toggleSelectedPR = (id: string) => {
+    setSelectedPRIds((selected) => {
+      const next = new Set(selected);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allRowsSelected = purchaseRequests.length > 0
+    && purchaseRequests.every((pr) => selectedPRIds.has(pr.id));
+
+  const toggleSelectAll = () => {
+    setSelectedPRIds(
+      allRowsSelected
+        ? new Set()
+        : new Set(purchaseRequests.map((pr) => pr.id)),
+    );
+  };
+
+  const confirmBulkDelete = async () => {
+    const ids = [...selectedPRIds];
+    if (ids.length === 0 || isBulkDeleting) return;
+
+    setIsBulkDeleting(true);
+    try {
+      const result = await bulkDeletePurchaseRequests(ids);
+      const notFound = new Set(result.notFoundIds);
+      const deletedIds = new Set(ids.filter((id) => !notFound.has(id)));
+      setPurchaseRequests((current) => current.filter((pr) => !deletedIds.has(pr.id)));
+      setSelectedPRIds(new Set());
+      setIsBulkDeleteOpen(false);
+
+      if (result.deletedCount > 0) {
+        toast.success(
+          `${result.deletedCount} Purchase Request record${result.deletedCount === 1 ? '' : 's'} deleted successfully.`,
+        );
+      }
+      if (result.notFoundIds.length > 0) {
+        toast.warning(
+          `${result.notFoundIds.length} selected record${result.notFoundIds.length === 1 ? ' was' : 's were'} already missing and could not be deleted.`,
+        );
+      }
+    } catch (error: unknown) {
+      console.error('Failed to bulk delete Purchase Requests:', error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Failed to delete the selected Purchase Requests. No records were deleted.',
+      );
+    } finally {
+      setIsBulkDeleting(false);
     }
   };
 
@@ -160,12 +228,37 @@ export default function PurchaseRequest() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
+        <p className="text-sm font-medium text-gray-600">
+          <span className="font-bold text-[#0F2D52]">{selectedPRIds.size}</span> selected
+        </p>
+        <button
+          type="button"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={selectedPRIds.size === 0 || isDeleting || isBulkDeleting}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#C62828] px-4 py-2 font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" />
+          Bulk Delete
+        </button>
+      </div>
+
       {/* Data Table */}
       <div className="flex-1 overflow-auto border border-gray-100 rounded-xl shadow-sm min-h-[300px] flex flex-col bg-white">
         {purchaseRequests.length > 0 ? (
-          <table className="w-full text-left border-collapse min-w-[900px]">
+          <table className="w-full text-left border-collapse min-w-[950px]">
             <thead className="bg-[#F5F7FA] sticky top-0 z-10 shadow-sm">
               <tr>
+                <th className="w-12 border-b border-gray-200 p-4 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allRowsSelected}
+                    onChange={toggleSelectAll}
+                    disabled={isDeleting || isBulkDeleting}
+                    aria-label="Select all Purchase Requests"
+                    className="h-4 w-4 rounded border-gray-300 text-[#0F2D52] focus:ring-[#0F2D52]"
+                  />
+                </th>
                 <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">PR Number</th>
                 <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Date</th>
                 <th className="p-4 font-semibold text-[#333333] border-b border-gray-200 whitespace-nowrap">Division / Office</th>
@@ -175,7 +268,22 @@ export default function PurchaseRequest() {
             </thead>
             <tbody>
               {purchaseRequests.map((pr) => (
-                <tr key={pr.id} className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
+                <tr
+                  key={pr.id}
+                  className={`border-b border-gray-100 transition-colors last:border-0 ${
+                    selectedPRIds.has(pr.id) ? 'bg-[#0F2D52]/5' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <td className="p-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedPRIds.has(pr.id)}
+                      onChange={() => toggleSelectedPR(pr.id)}
+                      disabled={isDeleting || isBulkDeleting}
+                      aria-label={`Select Purchase Request ${pr.prNumber}`}
+                      className="h-4 w-4 rounded border-gray-300 text-[#0F2D52] focus:ring-[#0F2D52]"
+                    />
+                  </td>
                   <td className="p-4 font-medium text-[#0F2D52]">{pr.prNumber}</td>
                   <td className="p-4 text-[#333333]">{pr.date}</td>
                   <td className="p-4 text-[#333333]">
@@ -236,6 +344,45 @@ export default function PurchaseRequest() {
       {isImportModalOpen && <PRImportModal onClose={() => setIsImportModalOpen(false)} />}
       {editingPR && <PRModal prToEdit={editingPR} onClose={() => setEditingPR(null)} />}
       {viewingPR && <TransactionViewModal transaction={viewingPR} onClose={() => setViewingPR(null)} />}
+
+      {isBulkDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !isBulkDeleting && setIsBulkDeleteOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg animate-in fade-in zoom-in-95 duration-200"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 className="mb-2 text-xl font-bold text-[#0F2D52]">
+              Delete Selected Purchase Requests
+            </h3>
+            <p className="mb-6 leading-relaxed text-[#333333]">
+              Are you sure you want to delete {selectedPRIds.size} selected Purchase Request
+              {selectedPRIds.size === 1 ? ' record' : ' records'}? This action cannot be undone
+              and will permanently remove their related RIS, PCV, IAR, OR, and item records.
+            </p>
+            <div className="flex justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => setIsBulkDeleteOpen(false)}
+                disabled={isBulkDeleting}
+                className="rounded-lg px-4 py-2 font-medium text-[#333333] transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmBulkDelete}
+                disabled={isBulkDeleting || selectedPRIds.size === 0}
+                className="rounded-lg bg-[#C62828] px-4 py-2 font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isBulkDeleting ? 'Deleting...' : `Delete ${selectedPRIds.size} Record${selectedPRIds.size === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Delete Confirmation Modal */}
       {prToDelete && (

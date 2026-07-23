@@ -23,6 +23,7 @@ router.post(
     prController.previewImport,
 );
 router.post('/import/confirm', prController.confirmImport);
+router.post('/bulk-delete', prController.bulkDelete);
 router.get('/:id/ris.xlsx', prController.downloadRISXlsx);
 router.get('/:id/pr.xlsx', prController.downloadPurchaseRequestXlsx);
 router.get('/:id/iar.xlsx', prController.downloadIARXlsx);

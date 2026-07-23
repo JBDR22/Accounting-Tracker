@@ -577,6 +577,49 @@ export const prController = {
         }
     },
 
+    async bulkDelete(req: Request, res: Response): Promise<void> {
+        const ids: unknown = req.body?.ids;
+        if (!Array.isArray(ids)) {
+            res.status(400).json({ error: 'ids must be an array of Purchase Request ID strings.' });
+            return;
+        }
+        if (ids.length === 0) {
+            res.status(400).json({ error: 'Select at least one Purchase Request to delete.' });
+            return;
+        }
+        if (ids.length > 100) {
+            res.status(400).json({ error: 'No more than 100 Purchase Requests may be deleted at once.' });
+            return;
+        }
+        if (ids.some((id) => typeof id !== 'string')) {
+            res.status(400).json({ error: 'Every Purchase Request ID must be a string.' });
+            return;
+        }
+
+        const uniqueIds = [...new Set(ids.map((id) => id.trim()))];
+        const invalidId = uniqueIds.find((id) => {
+            if (!/^[1-9]\d*$/.test(id)) return true;
+            const parsed = Number(id);
+            return !Number.isSafeInteger(parsed) || parsed > 2_147_483_647;
+        });
+        if (invalidId !== undefined) {
+            res.status(400).json({ error: `Invalid Purchase Request ID: ${invalidId || '(blank)'}.` });
+            return;
+        }
+
+        try {
+            const result = await prService.bulkDelete(uniqueIds.map(Number));
+            res.status(200).json({
+                deletedCount: result.deletedCount,
+                requestedCount: result.requestedCount,
+                notFoundIds: result.notFoundIds.map(String),
+            });
+        } catch (error: unknown) {
+            console.error('[prController.bulkDelete]', error);
+            res.status(500).json({ error: 'Failed to delete the selected Purchase Requests.' });
+        }
+    },
+
     async remove(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);
         if (isNaN(id)) {

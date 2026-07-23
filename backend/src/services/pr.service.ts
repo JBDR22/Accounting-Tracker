@@ -7,6 +7,12 @@ import prisma from '../lib/prisma';
 const VALID_STATUSES = ['Draft', 'Processing', 'Waiting for OR', 'Completed'] as const;
 type PRStatus = (typeof VALID_STATUSES)[number];
 
+export interface BulkDeletePRResult {
+    deletedCount: number;
+    requestedCount: number;
+    notFoundIds: number[];
+}
+
 const PR_INCLUDE = {
     items: {
         orderBy: { id: 'asc' as const },
@@ -642,6 +648,31 @@ export const prService = {
         });
 
         return formatPR(finalRecord);
+    },
+
+    async bulkDelete(ids: number[]): Promise<BulkDeletePRResult> {
+        const uniqueIds = [...new Set(ids)];
+
+        return prisma.$transaction(async (transaction) => {
+            const existing = await transaction.purchaseRequest.findMany({
+                where: { id: { in: uniqueIds } },
+                select: { id: true },
+            });
+            const existingIds = new Set(existing.map((record) => record.id));
+            const notFoundIds = uniqueIds.filter((id) => !existingIds.has(id));
+
+            const deleted = existing.length > 0
+                ? await transaction.purchaseRequest.deleteMany({
+                    where: { id: { in: existing.map((record) => record.id) } },
+                })
+                : { count: 0 };
+
+            return {
+                deletedCount: deleted.count,
+                requestedCount: uniqueIds.length,
+                notFoundIds,
+            };
+        });
     },
 
     async delete(id: number) {

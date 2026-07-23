@@ -1,4 +1,5 @@
 import type {
+    BulkDeletePurchaseRequestsResult,
     PRImportConfirmPayload,
     PRImportConfirmResult,
     PRImportPreviewResponse,
@@ -191,4 +192,18 @@ export const deletePurchaseRequest = async (id: string): Promise<void> => {
         method: 'DELETE',
     });
     window.dispatchEvent(new Event('pr_saved'));
+};
+
+export const bulkDeletePurchaseRequests = async (
+    ids: string[],
+): Promise<BulkDeletePurchaseRequestsResult> => {
+    const result = await apiRequest<BulkDeletePurchaseRequestsResult>(
+        '/purchase-requests/bulk-delete',
+        {
+            method: 'POST',
+            body: JSON.stringify({ ids }),
+        },
+    );
+    window.dispatchEvent(new Event('pr_saved'));
+    return result;
 };

@@ -43,7 +43,7 @@ export default function Signup({ onSignup, onShowLogin }: SignupProps) {
 
     try {
       const auth = await authService.register(fullName, normalizedEmail, password);
-      authService.saveAuth(auth);
+      authService.saveToken(auth.token);
       onSignup();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred during signup.');

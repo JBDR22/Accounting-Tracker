@@ -26,7 +26,7 @@ export default function Login({ onLogin, onShowSignup }: LoginProps) {
 
     try {
       const auth = await authService.login(email, password);
-      authService.saveAuth(auth);
+      authService.saveToken(auth.token);
       onLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred during login.');

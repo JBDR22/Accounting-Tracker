@@ -8,6 +8,7 @@ import {
     PDFConversionError,
     pdfConversionService,
 } from '../services/pdf-conversion.service';
+import { PRImportError, prImportService } from '../services/pr-import.service';
 
 const XLSX_CONTENT_TYPE =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -41,6 +42,47 @@ function sendPdfConversionError(error: unknown, res: Response): boolean {
 }
 
 export const prController = {
+
+    async previewImport(req: Request, res: Response): Promise<void> {
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            res.status(400).json({ error: 'An XLSX file is required for import preview.' });
+            return;
+        }
+
+        try {
+            const preview = await prImportService.preview(req.body);
+            res.status(200).json(preview);
+        } catch (error: unknown) {
+            if (error instanceof PRImportError && error.code === 'PR_IMPORT_INVALID_WORKBOOK') {
+                res.status(422).json({ error: error.message, errors: error.issues });
+                return;
+            }
+
+            console.error('[prController.previewImport]', error);
+            res.status(500).json({ error: 'Failed to preview Purchase Request import.' });
+        }
+    },
+
+    async confirmImport(req: Request, res: Response): Promise<void> {
+        try {
+            const result = await prImportService.confirm(req.body, req.user!.id);
+            res.status(201).json(result);
+        } catch (error: unknown) {
+            if (error instanceof PRImportError) {
+                if (error.code === 'PR_IMPORT_DUPLICATE') {
+                    res.status(409).json({ error: error.message });
+                    return;
+                }
+                if (error.code === 'PR_IMPORT_CONFIRM_INVALID') {
+                    res.status(400).json({ error: error.message, errors: error.issues });
+                    return;
+                }
+            }
+
+            console.error('[prController.confirmImport]', error);
+            res.status(500).json({ error: 'Failed to import Purchase Request.' });
+        }
+    },
 
     async downloadPurchaseRequestPdf(req: Request, res: Response): Promise<void> {
         const id = parseInt(String(req.params.id), 10);

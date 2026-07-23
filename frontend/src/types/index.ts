@@ -132,3 +132,95 @@ export interface PurchaseRequest {
   iar?: IARData;
   officialReceipt?: ORData;
 }
+
+export interface PRImportIssue {
+  cell: string;
+  field: string;
+  message: string;
+}
+
+export type PRImportMode = 'master-monitoring' | 'official-template';
+
+export interface PRImportHeader {
+  division: string;
+  prNumber: string;
+  controlNumber: string;
+  date: string;
+  office: string;
+  supplier: string;
+  saiNumber: string;
+  saiDate: string;
+  purpose: string;
+  requestor: string;
+  approvedBy: string;
+  requestorDesignation: string;
+  approvedByDesignation: string;
+  requestorDate: string;
+  approvedByDate: string;
+}
+
+export interface PRImportItem {
+  sourceRow: number;
+  stockNo: string;
+  unit: string;
+  description: string;
+  quantity: number;
+  unitCost: number;
+  totalCost: number;
+}
+
+export interface PRImportRecord extends PRImportHeader {
+  sourceRow: number;
+  itemMode: 'detailed' | 'summary';
+  items: PRImportItem[];
+  amount: number;
+}
+
+export interface PRImportSkippedRow {
+  sourceRow: number;
+  prNumber: string;
+  reason: string;
+  errors: PRImportIssue[];
+}
+
+export interface PRImportDuplicate {
+  sourceRow: number;
+  prNumber: string;
+  source: 'workbook' | 'database';
+  message: string;
+}
+
+export interface PRImportMissingDefaults {
+  division: boolean;
+  office: boolean;
+  supplier: boolean;
+}
+
+export interface PRImportPreviewResponse {
+  valid: boolean;
+  mode: PRImportMode;
+  detectedSheetName: string;
+  headerRow: number;
+  headers: string[];
+  rowsFound: number;
+  records: PRImportRecord[];
+  skippedRows: PRImportSkippedRow[];
+  duplicates: PRImportDuplicate[];
+  missingDefaults: PRImportMissingDefaults;
+  errors: PRImportIssue[];
+  warnings: PRImportIssue[];
+}
+
+export interface PRImportConfirmPayload {
+  records: PRImportRecord[];
+  defaults: {
+    division?: string;
+    office?: string;
+    supplier?: string;
+  };
+}
+
+export interface PRImportConfirmResult {
+  importedCount: number;
+  createdIds: number[];
+}

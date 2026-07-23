@@ -1,4 +1,9 @@
-import type { PurchaseRequest } from '../types';
+import type {
+    PRImportConfirmPayload,
+    PRImportConfirmResult,
+    PRImportPreviewResponse,
+    PurchaseRequest,
+} from '../types';
 
 // ==========================================
 // CONFIG
@@ -43,6 +48,37 @@ async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T>
 
 export const getPurchaseRequests = async (): Promise<PurchaseRequest[]> => {
     return apiRequest<PurchaseRequest[]>('/purchase-requests');
+};
+
+export const previewPurchaseRequestImport = async (
+    file: File,
+): Promise<PRImportPreviewResponse> => {
+    const response = await fetch(`${API_BASE}/purchase-requests/import/preview`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ...getAuthHeader(),
+        },
+        body: file,
+    });
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? `Request failed with status ${response.status}`);
+    }
+
+    return response.json() as Promise<PRImportPreviewResponse>;
+};
+
+export const confirmPurchaseRequestImport = async (
+    payload: PRImportConfirmPayload,
+): Promise<PRImportConfirmResult> => {
+    const result = await apiRequest<PRImportConfirmResult>('/purchase-requests/import/confirm', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    });
+    window.dispatchEvent(new Event('pr_saved'));
+    return result;
 };
 
 export const downloadIARXlsx = async (purchaseRequestId: string): Promise<Blob> => {

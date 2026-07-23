@@ -1,8 +1,10 @@
-import { Router } from 'express';
+import { raw, Router } from 'express';
 import { prController } from '../controllers/pr.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 
 const router = Router();
+const XLSX_CONTENT_TYPE =
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // All Purchase Request routes require a valid JWT.
 router.use(authMiddleware);
@@ -15,6 +17,12 @@ router.use(authMiddleware);
 
 router.get('/',    prController.getAll);
 router.post('/',   prController.create);
+router.post(
+    '/import/preview',
+    raw({ type: XLSX_CONTENT_TYPE, limit: '5mb' }),
+    prController.previewImport,
+);
+router.post('/import/confirm', prController.confirmImport);
 router.get('/:id/ris.xlsx', prController.downloadRISXlsx);
 router.get('/:id/pr.xlsx', prController.downloadPurchaseRequestXlsx);
 router.get('/:id/iar.xlsx', prController.downloadIARXlsx);

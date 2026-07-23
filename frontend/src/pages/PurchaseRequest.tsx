@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Eye, Edit, Trash2, Printer, Database, Download, Loader2 } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, Printer, Database, Download, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import PRModal from '../components/purchase-request/PRModal';
+import PRImportModal from '../components/purchase-request/PRImportModal';
 import TransactionViewModal from '../components/common/TransactionViewModal';
 import type { PurchaseRequest as PRType } from '../types';
 import {
@@ -30,6 +31,7 @@ function sanitizeFilenamePart(value: string): string {
 
 export default function PurchaseRequest() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [viewingPR, setViewingPR] = useState<PRType | null>(null);
   const [editingPR, setEditingPR] = useState<PRType | null>(null);
   const [purchaseRequests, setPurchaseRequests] = useState<PRType[]>([]);
@@ -140,13 +142,22 @@ export default function PurchaseRequest() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <h2 className="text-2xl font-bold text-[#0F2D52]">Purchase Request</h2>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2.5 px-5 rounded-lg transition-all duration-300 shadow-sm"
-        >
-          <Plus className="w-5 h-5" />
-          <span>New Purchase Request</span>
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center space-x-2 rounded-lg border border-[#0F2D52] bg-white px-5 py-2.5 font-semibold text-[#0F2D52] shadow-sm transition-all duration-300 hover:bg-[#0F2D52] hover:text-white"
+          >
+            <Upload className="w-5 h-5" />
+            <span>Import Excel</span>
+          </button>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center space-x-2 bg-[#0F2D52] hover:bg-[#F4C542] text-white hover:text-[#0F2D52] font-semibold py-2.5 px-5 rounded-lg transition-all duration-300 shadow-sm"
+          >
+            <Plus className="w-5 h-5" />
+            <span>New Purchase Request</span>
+          </button>
+        </div>
       </div>
 
       {/* Toolbar */}
@@ -263,6 +274,7 @@ export default function PurchaseRequest() {
 
       {/* Modals */}
       {isModalOpen && <PRModal onClose={() => setIsModalOpen(false)} />}
+      {isImportModalOpen && <PRImportModal onClose={() => setIsImportModalOpen(false)} />}
       {editingPR && <PRModal prToEdit={editingPR} onClose={() => setEditingPR(null)} />}
       {viewingPR && <TransactionViewModal transaction={viewingPR} onClose={() => setViewingPR(null)} />}
       
